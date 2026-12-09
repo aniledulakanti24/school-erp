@@ -7,11 +7,11 @@ import { FRAMEWORKS } from '@/lib/frameworks'
 import { errorMessage } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { allLanguages } from '@/i18n/languages'
-import { cn } from '@/lib/utils'
 import type { Tenant } from '@/types'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, PageHeader, Select, useToast } from '@/components/ui'
+import { ADVANCED } from '@/lib/navigation'
+import { SchoolMark } from '@/components/SchoolMark'
 
-const PRESETS = ['#16a34a', '#2563eb', '#7c3aed', '#dc2626', '#ea580c', '#0891b2', '#db2777', '#0d9488', '#4f46e5', '#ca8a04']
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -19,9 +19,14 @@ export default function SettingsPage() {
   const f = useFormat()
   const qc = useQueryClient()
   const toast = useToast()
-  const [form, setForm] = useState<Pick<Tenant, 'name' | 'shortName' | 'brandColor' | 'defaultLanguage' | 'weekDays' | 'city'>>({
+  const [form, setForm] = useState<Pick<Tenant, 'name' | 'shortName' | 'brandColor' | 'defaultLanguage' | 'weekDays' | 'city' | 'logo' | 'motto' | 'sidebarStyle' | 'simpleMode' | 'insightReview'>>({
     name: tenant!.name, shortName: tenant!.shortName, brandColor: tenant!.brandColor, defaultLanguage: tenant!.defaultLanguage, weekDays: tenant!.weekDays, city: tenant!.city,
+    logo: tenant!.logo ?? '', motto: tenant!.motto ?? '', sidebarStyle: tenant!.sidebarStyle ?? 'brand', simpleMode: tenant!.simpleMode ?? false, insightReview: tenant!.insightReview ?? false,
   })
+  const onLogo = async (file?: File) => {
+    if (!file) return
+    try { setForm((x) => ({ ...x, logo: '' })); const url = await squareLogo(file); setForm((x) => ({ ...x, logo: url })) } catch (e) { toast(errorMessage(e), 'error') }
+  }
   const pack = FRAMEWORKS[tenant!.framework]
   const save = useMutation({
     mutationFn: () => api.patch(`/tenants/${tenant!.id}`, form),
@@ -46,23 +51,42 @@ export default function SettingsPage() {
         </Card>
 
         <Card>
-          <CardHeader><div><CardTitle>Branding</CardTitle><CardDescription>Applied across all portals and the mobile app.</CardDescription></div></CardHeader>
+          <CardHeader><div><CardTitle>Branding</CardTitle><CardDescription>Logo and motto, shown across the app and on report cards.</CardDescription></div></CardHeader>
           <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {PRESETS.map((c) => (
-                <button key={c} aria-label={c} onClick={() => setForm({ ...form, brandColor: c })}
-                  className={cn('size-9 cursor-pointer rounded-full ring-offset-2 ring-offset-card', form.brandColor === c && 'ring-2 ring-foreground')} style={{ background: c }} />
-              ))}
-              <label className="flex items-center gap-2 text-sm">
-                <input type="color" value={form.brandColor} onChange={(e) => setForm({ ...form, brandColor: e.target.value })} className="size-9 cursor-pointer rounded-full border-0 bg-transparent" />
-                Custom
-              </label>
+            <p className="rounded-lg bg-brand-soft px-3 py-2 text-[13px] text-brand">UnifiedTree uses one soft lavender theme for every school, so screens look the same for every family. Your logo and motto appear on the sidebar, phone app, login page and report cards.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-foreground/80">School logo</p>
+                <label className="flex size-24 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border-strong bg-muted/40 hover:border-brand">
+                  {form.logo ? <img src={form.logo} alt="Logo preview" className="size-full object-contain p-1" /> : <span className="px-2 text-center text-[11px] text-muted-foreground">Upload PNG, JPG or SVG</span>}
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => void onLogo(e.target.files?.[0])} />
+                </label>
+                {form.logo && <button onClick={() => setForm({ ...form, logo: '' })} className="mt-1 text-xs text-danger hover:underline">Remove</button>}
+              </div>
+              <div className="space-y-3">
+                <Field label="Motto (shown on report cards and the login page)">{(id) => <Input id={id} maxLength={80} value={form.motto ?? ''} placeholder="e.g. Knowledge is power" onChange={(e) => setForm({ ...form, motto: e.target.value })} />}</Field>
+              </div>
             </div>
             <div className="mt-4 flex items-center gap-3 rounded-lg border border-border p-3">
-              <div className="flex size-10 items-center justify-center rounded-xl font-bold text-white" style={{ background: form.brandColor }}>{form.shortName.slice(0, 2)}</div>
-              <span className="font-medium">{form.name}</span>
+              <SchoolMark tenant={{ ...form, logo: form.logo || undefined }} className="size-10" />
+              <span className="min-w-0"><span className="block font-medium">{form.name}</span>{form.motto && <span className="block truncate text-xs italic text-muted-foreground">“{form.motto}”</span>}</span>
               <span className="ms-auto rounded-lg px-3 py-1.5 text-sm text-white" style={{ background: form.brandColor }}>Preview</span>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><div><CardTitle>Simple mode</CardTitle><CardDescription>Recommended for schools with fewer than about 500 students.</CardDescription></div></CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+              <input type="checkbox" checked={!!form.simpleMode} onChange={(e) => setForm({ ...form, simpleMode: e.target.checked })} className="mt-0.5 size-4 accent-[var(--brand)]" />
+              <span><span className="block font-medium">Hide advanced modules from the menu</span><span className="text-xs text-muted-foreground">Keeps the everyday essentials: learners, attendance, timetable, exams, fees, communication, transport and library. Hidden pages still work from search or a direct link, and nothing is deleted.</span></span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+              <input type="checkbox" checked={!!form.insightReview} onChange={(e) => setForm({ ...form, insightReview: e.target.checked })} className="mt-0.5 size-4 accent-[var(--brand)]" />
+              <span><span className="block font-medium">Teachers review growth insights before families see them</span><span className="text-xs text-muted-foreground">Focus areas, tips and early warnings wait for the class teacher, who can hide a topic, reword a tip or add a note. Marks and topic results stay visible.</span></span>
+            </label>
+            <p className="text-xs text-muted-foreground">Hides {ADVANCED.length} pages, such as hostel, research, placements, OSM, accreditation, store and RFID gates.</p>
           </CardContent>
         </Card>
 
@@ -106,4 +130,19 @@ export default function SettingsPage() {
       </div>
     </>
   )
+}
+
+/** Shrinks an uploaded logo to a 160×160 PNG (transparent padding keeps the shape), so it stays small enough to store. */
+async function squareLogo(file: File): Promise<string> {
+  if (file.size > 5_000_000) throw new Error('Choose an image under 5 MB')
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('That file is not an image we can read')); i.src = url })
+    const size = 160
+    const c = document.createElement('canvas'); c.width = size; c.height = size
+    const k = Math.min(size / (img.naturalWidth || size), size / (img.naturalHeight || size))
+    const w = (img.naturalWidth || size) * k; const h = (img.naturalHeight || size) * k
+    c.getContext('2d')!.drawImage(img, (size - w) / 2, (size - h) / 2, w, h)
+    return c.toDataURL('image/png')
+  } finally { URL.revokeObjectURL(url) }
 }

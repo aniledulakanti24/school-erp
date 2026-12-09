@@ -1,7 +1,10 @@
 // Mock REST API. The UI only talks to /api/* with fetch, so a real backend can replace this unchanged.
+import { can, moduleFor, MODULES, type Perms } from '@/lib/permissions'
 import { delay, http, HttpResponse, type PathParams } from 'msw'
 import { getDb, persist, resetDb } from './db'
 import { isoDate, isoWeekday, type Db } from './seed'
+import { emitWebhook } from './webhooks'
+import { canSeeDirectory } from './directoryAccess'
 import type {
   AttendanceSheet, AttendanceStatus, Course, Learner, Program, ResearchProfile, Role, Section, Staff, Tenant, TimetableSlot, User,
 } from '@/types'
@@ -15,12 +18,29 @@ export class ApiError extends Error {
   }
 }
 
+// Every staff member may punch their own attendance, whatever office role they hold (it only ever touches their own record).
+function selfService(request: Request) {
+  const u = new URL(request.url)
+  return (request.method === "POST" && u.pathname === "/api/hr/attendance/check") || (request.method === "GET" && u.pathname === "/api/hr/attendance" && u.searchParams.get("self") === "1")
+}
+
 export function auth(request: Request): { db: Db; user: User; tenant: Tenant | null } {
   const db = getDb()
   const userId = request.headers.get('x-user-id')
   const user = db.users.find((u) => u.id === userId)
   if (!user) throw new ApiError(401, 'Not signed in')
+  if (user.active === false) throw new ApiError(401, 'This sign-in has been disabled by the school')
   const tenant = db.tenants.find((t) => t.id === user.tenantId) ?? null
+  // office staff with a custom role: every call is checked against the module it touches (view = read, manage = write)
+  if (user.roleId && !selfService(request)) {
+    const role = db.staffRoles.find((r) => r.id === user.roleId)
+    const path = new URL(request.url).pathname
+    const write = request.method !== 'GET'
+    if (!role || !can(role.perms as Perms, path, write)) {
+      const m = MODULES.find((x) => x.id === moduleFor(path))
+      throw new ApiError(403, `Your role (${role?.name ?? 'unassigned'}) ${write ? 'cannot change' : 'cannot see'} ${m?.label.toLowerCase() ?? 'this'}. Ask the principal to change your access.`)
+    }
+  }
   return { db, user, tenant }
 }
 
@@ -267,7 +287,8 @@ export const handlers = [
 
   http.get('/api/me', handle(({ request }) => {
     const { db, user, tenant } = auth(request)
-    return { user, tenant, periods: tenant ? db.periods[tenant.id] ?? [] : [] }
+    const role = user.roleId ? db.staffRoles.find((r) => r.id === user.roleId) : undefined
+    return { user, tenant, periods: tenant ? db.periods[tenant.id] ?? [] : [], role: role ? { id: role.id, name: role.name, perms: role.perms } : null, staffDirectory: canSeeDirectory(db, user) }
   })),
 
   // Tenants
@@ -307,8 +328,11 @@ export const handlers = [
     if (!(user.role === 'SUPER_ADMIN' || (user.role === 'INST_ADMIN' && user.tenantId === t.id))) throw new ApiError(403, 'Not allowed')
     const body = (await request.json()) as Partial<Tenant>
     const allowed: (keyof Tenant)[] = user.role === 'SUPER_ADMIN'
-      ? ['name', 'shortName', 'brandColor', 'defaultLanguage', 'weekDays', 'framework', 'levels', 'plan', 'status', 'city', 'currency', 'timezone']
-      : ['name', 'shortName', 'brandColor', 'defaultLanguage', 'weekDays', 'city', 'timezone']
+      ? ['name', 'shortName', 'brandColor', 'logo', 'motto', 'sidebarStyle', 'reportCard', 'simpleMode', 'defaultLanguage', 'weekDays', 'framework', 'levels', 'plan', 'status', 'city', 'currency', 'timezone']
+      : ['name', 'shortName', 'brandColor', 'logo', 'motto', 'sidebarStyle', 'reportCard', 'simpleMode', 'insightReview', 'campuses', 'defaultLanguage', 'weekDays', 'city', 'timezone']
+    if (body.reportCard?.principalSign && body.reportCard.principalSign.length > 200_000) throw new ApiError(400, 'The signature image is too large')
+    if (body.logo && (!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(body.logo) || body.logo.length > 300_000)) throw new ApiError(400, 'The logo must be a PNG, JPG, WebP or SVG image under 200 KB')
+    if (body.brandColor && !/^#[0-9a-f]{6}$/i.test(body.brandColor)) throw new ApiError(400, 'Brand colour must be a hex colour like #16a34a')
     for (const k of allowed) if (k in body) (t as unknown as Record<string, unknown>)[k] = body[k]
     audit(db, user, `Updated settings for ${t.name}`, 'Tenant')
     persist()
@@ -345,13 +369,31 @@ export const handlers = [
     let list = byTenant(db.learners, user.tenantId).filter((l) => vis === null || vis.has(l.id))
     if (programId) list = list.filter((l) => l.programId === programId)
     if (sectionId) list = list.filter((l) => l.sectionId === sectionId)
+    const campusId = url.searchParams.get('campusId')
+    if (campusId) { const ids = new Set(db.sections.filter((s) => s.campusId === campusId).map((s) => s.id)); list = list.filter((l) => ids.has(l.sectionId)) }
     if (level) list = list.filter((l) => l.level === level)
     if (status) list = list.filter((l) => l.status === status)
     if (q) list = list.filter((l) => `${l.firstName} ${l.lastName} ${l.admissionNo} ${l.apaarId ?? ''} ${l.email ?? ''}`.toLowerCase().includes(q))
     const stats = attendanceStats(db, user.tenantId)
+    const pct = (id: string) => { const s = stats.get(id); return s && s.total ? (s.present / s.total) * 100 : null }
+    // headline figures for the filtered set (before the attendance quick filter), so the cards and the tabs agree
+    const pcts = list.map((l) => pct(l.id)).filter((x): x is number => x !== null)
+    const yearStart = (() => { const d = new Date(); const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-04-01` })()
+    const summary = {
+      total: list.length, girls: list.filter((l) => l.gender === 'F').length, boys: list.filter((l) => l.gender === 'M').length,
+      avgAttendance: pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 10) / 10 : null,
+      low: list.filter((l) => { const p = pct(l.id); return p !== null && p < 75 }).length,
+      watch: list.filter((l) => { const p = pct(l.id); return p !== null && p >= 75 && p < 85 }).length,
+      newThisYear: list.filter((l) => l.enrolledOn >= yearStart).length,
+      missingId: list.filter((l) => !l.apaarId && !l.abcId && l.level !== 'PRE_PRIMARY').length,
+    }
+    const att = url.searchParams.get('att')
+    if (att === 'low') list = list.filter((l) => { const p = pct(l.id); return p !== null && p < 75 })
+    else if (att === 'watch') list = list.filter((l) => { const p = pct(l.id); return p !== null && p >= 75 && p < 85 })
+    else if (att === 'new') list = list.filter((l) => l.enrolledOn >= yearStart)
     const total = list.length
     const items = list.slice((page - 1) * pageSize, page * pageSize).map((l) => enrichLearner(db, l, stats))
-    return { items, total, page, pageSize }
+    return { items, total, page, pageSize, summary }
   })),
 
   http.get('/api/learners/:id', handle<{ id: string }>(({ request, params }) => {
@@ -583,13 +625,22 @@ export const handlers = [
       if (!teaches) throw new ApiError(403, 'You do not teach this section')
     }
     const id = `${body.sectionId}|${body.date}`
+    const queuedAt = request.headers.get('X-Queued-At')
+    const current = db.attendance.find((a) => a.id === id)
+    if (queuedAt && current && current.markedAt > queuedAt && current.markedBy !== (user.personId ?? user.id)) throw new ApiError(409, `Conflict: ${db.staff.find((s) => s.id === current.markedBy)?.name ?? 'someone else'} saved this register after your offline change — theirs was kept`)
     const sheet: AttendanceSheet = { id, tenantId: user.tenantId, sectionId: body.sectionId, date: body.date, marks: body.marks, markedBy: user.personId ?? user.id, markedAt: new Date().toISOString() }
     db.attendance = db.attendance.filter((a) => a.id !== id)
     db.attendance.push(sheet)
     const absent = Object.values(body.marks).filter((m) => m === 'A').length
+    // absence alert to the first guardian of each absent learner (SMS; logged in Message delivery)
+    const before = current?.marks ?? {}
+    const newlyAbsent = Object.entries(body.marks).filter(([id, m]) => m === 'A' && before[id] !== 'A').map(([id]) => id)
+    const at = new Date().toISOString()
+    for (const id of newlyAbsent) { const l = db.learners.find((x) => x.id === id); const g = l?.guardians[0]; if (l && g) db.deliveries.push({ id: 'dl-abs-' + id + '-' + body.date, tenantId: user.tenantId, announcementId: 'absence-alert', recipient: g.name, to: g.phone, channel: 'SMS', template: 'absence_alert', status: 'DELIVERED', at, attempts: 1 }) }
     audit(db, user, `Marked attendance for ${section.name} on ${body.date} (${absent} absent)`, 'Attendance')
+    await emitWebhook(db, user.tenantId, 'attendance.marked', { sectionId: section.id, date: body.date, absent, total: Object.keys(body.marks).length })
     persist()
-    return { ok: true, notifiedGuardians: absent }
+    return { ok: true, notifiedGuardians: newlyAbsent.length, absent }
   })),
 
   http.get('/api/attendance/overview', handle(({ request, url }) => {
@@ -597,7 +648,8 @@ export const handlers = [
     requireRole(user, 'INST_ADMIN', 'FACULTY')
     const date = url.searchParams.get('date') ?? isoDate(new Date())
     const vis = visibleLearnerIds(db, user)
-    const sections = byTenant(db.sections, user.tenantId)
+    const campusId = url.searchParams.get('campusId')
+    const sections = byTenant(db.sections, user.tenantId).filter((s) => !campusId || s.campusId === campusId)
       .map((s) => {
         const learners = db.learners.filter((l) => l.sectionId === s.id && l.status === 'ACTIVE' && l.level !== 'PHD')
         return { s, learners }

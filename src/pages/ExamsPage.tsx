@@ -10,7 +10,7 @@ import { errorMessage, useAcademics } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import type { Assessment } from '@/types'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, Progress, Select, Skeleton, Table, Td, Th, useToast } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, Progress, Select, Skeleton, StatCard, Table, Td, Th, useToast } from '@/components/ui'
 
 const STATUS_TONE = { SCHEDULED: 'muted', MARKS_ENTRY: 'warning', PUBLISHED: 'success' } as const
 const STATUS_LABEL = { SCHEDULED: 'Scheduled', MARKS_ENTRY: 'Marks entry open', PUBLISHED: 'Results published' }
@@ -51,9 +51,16 @@ function ExamList({ onOpen }: { onOpen: (id: string, section?: string, course?: 
         description={pack ? `${pack.gradingScheme}` : undefined}
         actions={isAdmin && <Button onClick={() => setScheduling(true)}><CalendarPlus />Schedule assessment</Button>}
       />
+      {data && (() => { const it = data.items; const exp = it.reduce((a, e) => a + e.expected, 0); const ent = it.reduce((a, e) => a + e.entered, 0); const today = new Date().toISOString().slice(0, 10); const next = it.filter((e) => e.status === 'SCHEDULED' && e.startDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate))[0]; return (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Assessments" value={it.length} icon={<ClipboardList />} hint={`${it.filter((e) => e.status === 'PUBLISHED').length} published · ${it.filter((e) => e.status === 'MARKS_ENTRY').length} in marks entry`} />
+          <StatCard label="Marks entered" value={exp ? f.pct((ent / exp) * 100) : '—'} icon={<PencilLine />} tone={exp && ent / exp < 0.8 ? 'warning' : 'success'} hint={`${f.number(ent)} of ${f.number(exp)} marks`} />
+          <StatCard label={isAdmin ? 'Ready to publish' : 'My mark sheets open'} value={isAdmin ? it.filter((e) => e.status === 'MARKS_ENTRY' && e.expected && e.entered >= e.expected).length : data.myPending.length} icon={isAdmin ? <Send /> : <PencilLine />} tone="info" hint={isAdmin ? 'all marks in, not yet published' : 'subjects waiting for your marks'} />
+          <StatCard label="Next assessment" value={next ? f.date(next.startDate, { day: 'numeric', month: 'short' }) : '—'} icon={<CalendarPlus />} hint={next?.name ?? 'Nothing scheduled'} />
+        </div>) })()}
       {!!data?.myPending.length && (
-        <Card className="mb-4 border-warning">
-          <CardHeader><CardTitle className="flex items-center gap-2"><PencilLine className="size-5 text-warning" />Marks you still need to enter</CardTitle></CardHeader>
+        <Card className="mb-4">
+          <CardHeader><CardTitle className="flex items-center gap-2"><PencilLine className="size-4 text-muted-foreground" />Marks you still need to enter</CardTitle></CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {data.myPending.map((p) => (
               <button key={`${p.assessmentId}${p.sectionId}${p.courseId}`} onClick={() => onOpen(p.assessmentId, p.sectionId, p.courseId)} className="cursor-pointer rounded-lg border border-border p-3 text-start text-sm hover:bg-muted">
@@ -223,7 +230,7 @@ function AssessmentDetail({ assessmentId, sectionId, onSection, onOpen, onBack }
           </Card>
           <div className="space-y-4">
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="size-4 text-warning" />Top performers</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="size-4 text-muted-foreground" />Top performers</CardTitle></CardHeader>
               <CardContent>
                 <ol className="space-y-2 text-sm">
                   {data.toppers.map((tp, i) => <li key={tp.learnerId} className="flex justify-between gap-2"><span>{i + 1}. {tp.name}</span><span className="tabular-nums text-muted-foreground">{tp.pct}%</span></li>)}
@@ -232,7 +239,7 @@ function AssessmentDetail({ assessmentId, sectionId, onSection, onOpen, onBack }
               </CardContent>
             </Card>
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlert className="size-4 text-danger" />Needs support</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlert className="size-4 text-muted-foreground" />Needs support</CardTitle></CardHeader>
               <CardContent>
                 <ul className="space-y-2 text-sm">
                   {data.needsSupport.map((tp) => <li key={tp.learnerId} className="flex justify-between gap-2"><span>{tp.name}</span><Badge variant="danger">{tp.pct}%</Badge></li>)}

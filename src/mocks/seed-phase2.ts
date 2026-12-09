@@ -153,14 +153,16 @@ function seedFees(db: Db, tenant: Tenant, now: Date) {
       }
       const p = rand()
       const paidAt = (k: number) => `${daysFrom(now, dueOffset - int(0, 25) + k)}T${String(int(9, 20)).padStart(2, '0')}:${String(int(0, 59)).padStart(2, '0')}:00`
-      const pay = (amount: number, k = 0) => {
+      const lateAt = () => `${daysFrom(now, dueOffset + int(1, -dueOffset - 1))}T${String(int(9, 20)).padStart(2, '0')}:${String(int(0, 59)).padStart(2, '0')}:00`
+      const pay = (amount: number, k = 0, late = false) => {
         const method = pick(methods)
-        inv.payments.push({ id: `${inv.id}-p${inv.payments.length + 1}`, amount, method, reference: method === 'CASH' ? `RCPT-${int(10000, 99999)}` : `${method.slice(0, 3)}${int(100000000, 999999999)}`, at: paidAt(k), receivedBy: method === 'CASH' || method === 'CHEQUE' ? 'Accounts office' : 'Online gateway' })
+        inv.payments.push({ id: `${inv.id}-p${inv.payments.length + 1}`, amount, method, reference: method === 'CASH' ? `RCPT-${int(10000, 99999)}` : `${method.slice(0, 3)}${int(100000000, 999999999)}`, at: late ? lateAt() : paidAt(k), receivedBy: method === 'CASH' || method === 'CHEQUE' ? 'Accounts office' : 'Online gateway' })
       }
       if (net <= 0) { /* fully waived */ }
-      else if (p < 0.66) pay(net)
-      else if (p < 0.82) { const first = roundTo(net * 0.5, 100); pay(first); if (rand() < 0.3) pay(roundTo(net * 0.2, 100), 20) }
-      else if (p < 0.9) { inv.lateFee = tenant.country === 'IN' ? 500 : 100 }
+      else if (p < 0.56) pay(net)
+      else if (p < 0.8) pay(net, 0, true) // paid after the due date, in the last few weeks
+      else if (p < 0.9) { const first = roundTo(net * 0.5, 100); pay(first); if (rand() < 0.6) pay(roundTo(net * 0.25, 100), 0, true) }
+      else if (p < 0.95) { inv.lateFee = tenant.country === 'IN' ? 500 : 100 }
       db.invoices.push(inv)
     }
   })

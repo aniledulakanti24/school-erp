@@ -8,7 +8,7 @@ import { computeRisk, MODEL_CARD } from './ai/risk'
 import { solveTimetable } from './ai/scheduler'
 import { similarPairs, suggestGrade } from './ai/grading'
 import { answer, SUGGESTIONS } from './ai/assistant'
-import type { Assignment, Lesson, Quiz, RubricCriterion, TimetableSlot, User } from '@/types'
+import type { Assignment, Lesson, Quiz, RubricCriterion, TimetableSlot, User, QuizAttempt } from '@/types'
 
 const nowIso = () => new Date().toISOString()
 const name = (db: Db, learnerId: string) => {
@@ -17,7 +17,7 @@ const name = (db: Db, learnerId: string) => {
 }
 
 type Access = 'TEACHER' | 'LEARNER' | 'GUARDIAN'
-function classAccess(db: Db, user: User, sectionId: string, courseId: string): Access {
+export function classAccess(db: Db, user: User, sectionId: string, courseId: string): Access {
   const section = db.sections.find((s) => s.id === sectionId && s.tenantId === user.tenantId)
   if (!section || !db.courses.some((c) => c.id === courseId && c.programId === section.programId)) throw new ApiError(404, 'Class not found')
   if (user.role === 'INST_ADMIN') return 'TEACHER'
@@ -28,7 +28,7 @@ function classAccess(db: Db, user: User, sectionId: string, courseId: string): A
 }
 const requireTeacher = (a: Access) => { if (a !== 'TEACHER') throw new ApiError(403, 'Only the class teacher can do this') }
 
-function learnerFor(db: Db, user: User, sectionId: string) {
+export function learnerFor(db: Db, user: User, sectionId: string) {
   if (user.role === 'STUDENT') return db.learners.find((l) => l.id === user.personId)
   if (user.role === 'GUARDIAN') return db.learners.find((l) => user.learnerIds?.includes(l.id) && l.sectionId === sectionId)
   return undefined
@@ -251,8 +251,13 @@ export const phase3Handlers = [
     }
     const me = learnerFor(db, user, quiz.sectionId)
     const mine = atts.find((t) => t.learnerId === me?.id) ?? null
+    // IEP accommodation: extra time is applied automatically
+    const iep = me ? db.ieps.find((x) => x.learnerId === me.id) : undefined
+    const extra = iep?.accommodations.extraTimePct ?? 0
+    const timed = { ...quiz, timeLimitMin: Math.round(quiz.timeLimitMin * (1 + extra / 100)) }
+    const accommodation = extra ? `+${extra}% time (support plan)` : null
     // hide answers until the learner has attempted
-    return { quiz: mine ? quiz : { ...quiz, questions: quiz.questions.map((q) => ({ ...q, answer: -1, explanation: '' })) }, access, mine }
+    return { quiz: mine ? timed : { ...timed, questions: quiz.questions.map((q) => ({ ...q, answer: -1, explanation: '' })) }, access, mine, accommodation }
   })),
 
   http.post('/api/lms/quizzes/:id/attempt', handle<{ id: string }>(async ({ request, params }) => {
@@ -262,10 +267,10 @@ export const phase3Handlers = [
     if (!quiz) throw new ApiError(404, 'Quiz not found')
     classAccess(db, user, quiz.sectionId, quiz.courseId)
     if (db.quizAttempts.some((t) => t.quizId === quiz.id && t.learnerId === user.personId)) throw new ApiError(409, 'You have already attempted this quiz')
-    const { answers } = (await request.json()) as { answers: number[] }
+    const { answers, integrity } = (await request.json()) as { answers: number[]; integrity?: QuizAttempt['integrity'] }
     if (!Array.isArray(answers) || answers.length !== quiz.questions.length) throw new ApiError(400, 'Answer every question')
     const score = answers.filter((x, i) => x === quiz.questions[i].answer).length
-    const att = { id: `${quiz.id}-att-${user.personId}`, tenantId: user.tenantId, quizId: quiz.id, learnerId: user.personId!, answers, score, max: quiz.questions.length, at: nowIso() }
+    const att = { id: `${quiz.id}-att-${user.personId}`, tenantId: user.tenantId, quizId: quiz.id, learnerId: user.personId!, answers, score, max: quiz.questions.length, at: nowIso(), integrity: (integrity ?? []).slice(0, 200) }
     db.quizAttempts.push(att)
     persist()
     return { attempt: att, quiz }

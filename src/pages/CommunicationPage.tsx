@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Mail, Megaphone, MessageCircle, MessageSquarePlus, Phone, Pin, Plus, Send, ShieldCheck, Smartphone } from 'lucide-react'
+import { BellDot, Mail, Megaphone, MessageCircle, MessageSquarePlus, Phone, Pin, Plus, Send, ShieldCheck, Smartphone } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { AnnouncementRow, Contact, ThreadDetail, ThreadRow } from '@/lib/apiTypes'
 import { errorMessage, useAcademics, useNotificationCounts } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import type { Announcement, Role } from '@/types'
-import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Tabs, useToast } from '@/components/ui'
+import { TranslateText } from '@/components/TranslateText'
+import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, StatCard, Tabs, useToast } from '@/components/ui'
 
 const CHANNEL_ICON = { APP: <Megaphone className="size-3" />, EMAIL: <Mail className="size-3" />, SMS: <Phone className="size-3" />, WHATSAPP: <Smartphone className="size-3" /> }
 const AUDIENCE: { role: Role; label: string }[] = [
@@ -41,7 +42,7 @@ function Announcements() {
   const { user } = useMe()
   const f = useFormat()
   const qc = useQueryClient()
-  const [composing, setComposing] = useState(false)
+  const [composing, setComposing] = useState(() => new URLSearchParams(window.location.search).get('new') === '1' && (user.role === 'INST_ADMIN' || user.role === 'FACULTY'))
   const [expanded, setExpanded] = useState<string | null>(null)
   const { data, isLoading } = useQuery({ queryKey: ['announcements'], queryFn: () => api.get<AnnouncementRow[]>('/announcements') })
   const read = useMutation({
@@ -52,13 +53,20 @@ function Announcements() {
 
   return (
     <>
+      {canPost && data && (() => { const month = new Date(Date.now() - 30 * 86400_000).toISOString(); const recent = data.filter((a) => a.createdAt >= month); const multi = recent.filter((a) => a.channels.length > 1).length; const pinned = data.filter((a) => a.pinned); return (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Sent in 30 days" value={recent.length} icon={<Megaphone />} hint={`${data.length} in total`} />
+          <StatCard label="Also sent by SMS or email" value={multi} icon={<Send />} tone="info" hint={`of ${recent.length} recent notices`} />
+          <StatCard label="Pinned" value={pinned.length} icon={<Pin />} tone="success" hint={pinned[0]?.title ?? 'nothing pinned'} />
+          <StatCard label="Unread by you" value={data.filter((a) => !a.read).length} icon={<BellDot />} tone={data.some((a) => !a.read) ? 'warning' : 'success'} hint="notices you haven't opened" />
+        </div>) })()}
       {canPost && <div className="mb-4 flex justify-end"><Button onClick={() => setComposing(true)}><Plus />New announcement</Button></div>}
       {isLoading ? <Skeleton className="h-64" /> : !data?.length ? <Card><EmptyState icon={<Megaphone />} title="No announcements" /></Card> : (
         <div className="space-y-3">
           {data.map((a) => {
             const open = expanded === a.id
             return (
-              <Card key={a.id} className={cn('p-0', !a.read && 'border-brand')}>
+              <Card key={a.id} className={cn('p-0', !a.read && 'border-border-strong')}>
                 <button
                   className="w-full cursor-pointer p-4 text-start"
                   onClick={() => {
@@ -84,6 +92,7 @@ function Announcements() {
                     {(user.role === 'INST_ADMIN' || a.authorId === user.id) && <span>· read by {a.readCount}</span>}
                   </div>
                 </button>
+                {open && <div className="px-4 pb-4"><TranslateText text={`${a.title}. ${a.body}`} /></div>}
               </Card>
             )
           })}
@@ -167,7 +176,7 @@ function Messages() {
   const { user } = useMe()
   const f = useFormat()
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [composing, setComposing] = useState(false)
+  const [composing, setComposing] = useState(() => new URLSearchParams(window.location.search).get('new') === '1')
   const { data, isLoading } = useQuery({ queryKey: ['threads'], queryFn: () => api.get<ThreadRow[]>('/messages') })
   const current = activeId ?? data?.[0]?.id ?? null
   const minorSafe = user.role === 'STUDENT' || user.role === 'GUARDIAN'

@@ -8,7 +8,8 @@ import { errorMessage, useAcademics } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import type { PaymentMethod } from '@/types'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, Progress, Select, Skeleton, StatCard, Table, Td, Th, useToast } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, SectionHeading, Progress, Select, Skeleton, StatCard, Table, Td, Th, useToast } from '@/components/ui'
+import { LearnerFace } from '@/components/ChildSwitcher'
 import { ColumnChart, Donut } from '@/components/charts'
 
 const STATUS_TONE = { PAID: 'success', PARTIAL: 'info', DUE: 'warning', OVERDUE: 'danger' } as const
@@ -131,6 +132,7 @@ function FeesConsole() {
 
 // ---------------- Learner / guardian ----------------
 function MyFees() {
+  const { user } = useMe()
   const f = useFormat()
   const [openId, setOpenId] = useState<string | null>(null)
   const [payId, setPayId] = useState<string | null>(null)
@@ -138,40 +140,76 @@ function MyFees() {
   const due = data?.reduce((a, i) => a + i.balance, 0) ?? 0
   return (
     <>
-      <PageHeader title="Fees" description={data ? (due > 0 ? `${f.money(due)} outstanding` : 'All fees are paid — thank you!') : undefined} />
-      {isLoading ? <Skeleton className="h-64" /> : !data?.length ? <Card><EmptyState icon={<Receipt />} title="No invoices" /></Card> : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {data.map((i) => (
-            <Card key={i.id} className="flex flex-col p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-semibold capitalize">{i.title}</p>
-                  <p className="text-sm text-muted-foreground">{i.learnerName} · {i.number}</p>
-                </div>
-                <Badge variant={STATUS_TONE[i.status]}>{i.status.toLowerCase()}</Badge>
+      <PageHeader title="Fees" description={user.role === 'STUDENT' ? 'Your bills, what is left to pay, and every receipt' : 'Bills for your children, what is left to pay, and every receipt'} />
+      {isLoading ? <Skeleton className="h-64" /> : !data?.length ? <Card><EmptyState icon={<Receipt />} title="No bills yet" description="Fee bills from the school will appear here." /></Card> : (() => {
+        const open = data.filter((i) => i.balance > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        const done = data.filter((i) => i.balance <= 0)
+        const paid = data.reduce((a, i) => a + i.paid, 0)
+        const next = open[0]
+        return <>
+          <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <Card className={cn('flex flex-wrap items-center gap-4 p-5', due > 0 ? 'bg-coral-soft' : 'bg-success/10')}>
+              <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card [&_svg]:size-6', due > 0 ? 'text-coral' : 'text-success')}>{due > 0 ? <Wallet /> : <CheckCircle2 />}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-foreground/70">{due > 0 ? 'To pay now' : 'All paid'}</p>
+                <p className="text-2xl font-semibold tabular-nums">{due > 0 ? f.money(due) : 'Thank you!'}</p>
+                {next && <p className="text-xs text-foreground/70">Next: {next.title} · due {f.date(next.dueDate)}</p>}
               </div>
-              <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
-                <div><dt className="text-xs text-muted-foreground">Total</dt><dd className="font-medium tabular-nums">{f.money(i.net)}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Paid</dt><dd className="font-medium tabular-nums">{f.money(i.paid)}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="font-semibold tabular-nums">{f.money(i.balance)}</dd></div>
-              </dl>
-              {i.discountReason && <p className="mt-2 text-xs text-success">{i.discountReason}: −{f.money(i.discount)}</p>}
-              <p className="mt-2 text-xs text-muted-foreground">Due {f.date(i.dueDate)}{i.lateFee ? ` · late fee ${f.money(i.lateFee)}` : ''}</p>
-              <div className="mt-4 flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setOpenId(i.id)}><Receipt />Details & receipts</Button>
-                {i.balance > 0 && <Button size="sm" onClick={() => setPayId(i.id)}><CreditCard />Pay {f.money(i.balance)}</Button>}
-              </div>
+              {next && <Button onClick={() => setPayId(next.id)}><CreditCard />Pay {f.money(next.balance)}</Button>}
             </Card>
-          ))}
-        </div>
-      )}
+            <Card className="p-5"><p className="text-sm text-muted-foreground">Paid this year</p><p className="mt-1 text-2xl font-semibold tabular-nums">{f.money(paid)}</p><p className="text-xs text-muted-foreground">{done.length} bill{done.length === 1 ? '' : 's'} settled</p></Card>
+            <Card className="p-5"><p className="text-sm text-muted-foreground">Bills open</p><p className="mt-1 text-2xl font-semibold tabular-nums">{open.length}</p><p className="text-xs text-muted-foreground">{open.filter((i) => i.status === 'OVERDUE').length} overdue</p></Card>
+          </div>
+          {open.length > 0 && <>
+            <SectionHeading>To pay</SectionHeading>
+            <div className="mb-8 grid gap-4 md:grid-cols-2">
+              {open.map((i) => (
+                <Card key={i.id} className="flex flex-col p-5">
+                  <div className="flex items-start gap-3">
+                    <LearnerFace name={i.learnerName} className="size-11" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold capitalize">{i.title}</p>
+                      <p className="text-sm text-muted-foreground">{i.learnerName} · due {f.date(i.dueDate)}</p>
+                    </div>
+                    <Badge variant={STATUS_TONE[i.status]}>{i.status.toLowerCase()}</Badge>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between gap-2">
+                    <div><p className="text-xs text-muted-foreground">Left to pay</p><p className="text-xl font-semibold tabular-nums">{f.money(i.balance)}</p></div>
+                    <p className="text-xs text-muted-foreground">{f.money(i.paid)} of {f.money(i.net)} paid</p>
+                  </div>
+                  <Progress className="mt-2" value={i.net ? (i.paid / i.net) * 100 : 0} />
+                  {i.discountReason && <p className="mt-2 text-xs text-success">{i.discountReason}: −{f.money(i.discount)}</p>}
+                  {i.lateFee ? <p className="mt-1 text-xs text-danger">Late fee {f.money(i.lateFee)}</p> : null}
+                  <div className="mt-4 flex gap-2">
+                    <Button size="sm" onClick={() => setPayId(i.id)}><CreditCard />Pay {f.money(i.balance)}</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setOpenId(i.id)}><Receipt />Details</Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </>}
+          {done.length > 0 && <>
+            <SectionHeading>Paid</SectionHeading>
+            <Card className="divide-y divide-border/70">
+              {done.map((i) => (
+                <div key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success [&_svg]:size-4"><CheckCircle2 /></span>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium capitalize">{i.title}</p><p className="text-xs text-muted-foreground">{i.learnerName} · {i.number}</p></div>
+                  <p className="text-sm font-semibold tabular-nums">{f.money(i.paid)}</p>
+                  <Button variant="outline" size="sm" onClick={() => setOpenId(i.id)}><Receipt />Receipt</Button>
+                </div>
+              ))}
+            </Card>
+          </>}
+        </>
+      })()}
       {openId && <InvoiceDialog id={openId} onClose={() => setOpenId(null)} />}
       {payId && <PayDialog invoice={data!.find((i) => i.id === payId)!} onClose={() => setPayId(null)} />}
     </>
   )
 }
 
-function PayDialog({ invoice, onClose }: { invoice: InvoiceView; onClose: () => void }) {
+export function PayDialog({ invoice, onClose }: { invoice: InvoiceView; onClose: () => void }) {
   const f = useFormat()
   const { tenant } = useMe()
   const qc = useQueryClient()

@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Award, BookOpen, CalendarClock, FileSpreadsheet, Megaphone, PencilLine, UserPlus, Wallet } from 'lucide-react'
+import { Award, BookOpen, CalendarClock, Megaphone, PencilLine, Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { DashboardExtras, DashboardExtrasAdmin, DashboardExtrasFaculty, DashboardExtrasLearner } from '@/lib/apiTypes'
 import { useFormat } from '@/lib/session'
 import type { Announcement } from '@/types'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Progress, Skeleton, StatCard } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, FactGrid, Skeleton, type Fact } from '@/components/ui'
 
 export function useExtras() {
   return useQuery({ queryKey: ['dashboard-extras'], queryFn: () => api.get<DashboardExtras>('/dashboard/extras') })
@@ -16,7 +16,7 @@ export function AnnouncementsCard({ items }: { items: Announcement[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Megaphone className="size-4 text-brand" />Announcements</CardTitle>
+        <CardTitle className="flex items-center gap-2"><Megaphone className="size-4 text-muted-foreground" />Announcements</CardTitle>
         <Link to="/communication" className="text-sm font-medium text-brand hover:underline">All</Link>
       </CardHeader>
       <CardContent>
@@ -36,26 +36,22 @@ export function AnnouncementsCard({ items }: { items: Announcement[] }) {
   )
 }
 
-export function AdminExtras() {
+export function AdminExtras({ base = [] }: { base?: Fact[] }) {
   const { data } = useExtras()
   const f = useFormat()
-  if (!data) return <Skeleton className="mt-4 h-28" />
+  if (!data) return <Skeleton className="mb-6 h-36" />
   const d = data as DashboardExtrasAdmin
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Link to="/fees"><StatCard label="Fee collection" value={f.pct(d.fees.rate)} icon={<Wallet />} tone="success" hint={`${f.money(d.fees.outstanding)} outstanding · ${d.fees.overdue} overdue`} /></Link>
-      <Link to="/admissions"><StatCard label="Open applications" value={d.admissions.open} icon={<UserPlus />} hint={`${d.admissions.newThisWeek} new this week · ${d.admissions.offered} offers`} /></Link>
-      <Link to="/exams">
-        <StatCard
-          label={d.marks ? `${d.marks.name} — marks entry` : 'Next assessment'}
-          value={d.marks ? `${d.marks.entered}/${d.marks.expected}` : d.nextExam ? f.date(d.nextExam.startDate, { day: 'numeric', month: 'short' }) : '—'}
-          icon={<FileSpreadsheet />}
-          tone="warning"
-          hint={d.marks ? <Progress value={(d.marks.entered / Math.max(1, d.marks.expected)) * 100} className="mt-1 h-1.5" /> : d.nextExam?.name}
-        />
-      </Link>
-      <Link to="/library"><StatCard label="Library books out" value={d.library.issued} icon={<BookOpen />} tone="info" hint={`${d.library.overdue} overdue`} /></Link>
-    </div>
+    <section aria-label="At a glance" className="mb-6">
+      <h2 className="mb-2 text-sm font-semibold">At a glance</h2>
+      <FactGrid items={[
+        ...base,
+        { label: 'Fee collection', value: f.pct(d.fees.rate), hint: `${d.fees.overdue} overdue`, to: '/fees' },
+        { label: 'Open applications', value: d.admissions.open, hint: `${d.admissions.newThisWeek} new this week`, to: '/admissions' },
+        { label: d.marks ? `${d.marks.name} marks` : 'Next assessment', value: d.marks ? `${d.marks.entered}/${d.marks.expected}` : d.nextExam ? f.date(d.nextExam.startDate, { day: 'numeric', month: 'short' }) : '—', hint: d.marks ? 'entered' : d.nextExam?.name, to: '/exams' },
+        { label: 'Library books out', value: d.library.issued, hint: `${d.library.overdue} overdue`, to: '/library' },
+      ]} />
+    </section>
   )
 }
 
@@ -67,7 +63,7 @@ export function FacultyExtras() {
     <div className="mt-4 grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><PencilLine className="size-4 text-warning" />Marks to enter</CardTitle>
+          <CardTitle className="flex items-center gap-2"><PencilLine className="size-4 text-muted-foreground" />Marks to enter</CardTitle>
           <Link to="/exams" className="text-sm font-medium text-brand hover:underline">Gradebook</Link>
         </CardHeader>
         <CardContent>

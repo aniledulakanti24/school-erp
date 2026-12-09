@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Plus, Trash2, XCircle } from 'lucide-react'
@@ -6,7 +6,7 @@ import { api } from '@/lib/api'
 import type { QuizDetail } from '@/lib/apiTypes'
 import { errorMessage } from '@/lib/queries'
 import { cn } from '@/lib/utils'
-import type { Quiz, QuizAttempt } from '@/types'
+import type { IntegrityEvent, Quiz, QuizAttempt } from '@/types'
 import { Badge, Button, Dialog, Field, Input, Progress, Skeleton, useToast } from '@/components/ui'
 
 export function QuizDialog({ id, classKey, kidMode, onClose }: { id: string; classKey: string[]; kidMode: boolean; onClose: () => void }) {
@@ -15,8 +15,21 @@ export function QuizDialog({ id, classKey, kidMode, onClose }: { id: string; cla
   const { data } = useQuery({ queryKey: ['quiz', id], queryFn: () => api.get<QuizDetail>(`/lms/quizzes/${id}`) })
   const [answers, setAnswers] = useState<number[]>([])
   const [result, setResult] = useState<{ attempt: QuizAttempt; quiz: Quiz } | null>(null)
+  // integrity signals: recorded for the teacher, never used to auto-penalise
+  const [signals, setSignals] = useState<IntegrityEvent[]>([])
+  const live = !!data && data.access === 'LEARNER' && !data.mine && !result
+  useEffect(() => {
+    if (!live) return
+    const add = (kind: IntegrityEvent['kind']) => setSignals((s) => [...s, { at: new Date().toISOString(), kind }])
+    const vis = () => { if (document.hidden) add('TAB_HIDDEN') }
+    const fs = () => { if (!document.fullscreenElement) add('FULLSCREEN_EXIT') }
+    const copy = () => add('COPY'); const paste = () => add('PASTE'); const ctx = () => add('RIGHT_CLICK')
+    document.addEventListener('visibilitychange', vis); document.addEventListener('fullscreenchange', fs)
+    document.addEventListener('copy', copy); document.addEventListener('paste', paste); document.addEventListener('contextmenu', ctx)
+    return () => { document.removeEventListener('visibilitychange', vis); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('copy', copy); document.removeEventListener('paste', paste); document.removeEventListener('contextmenu', ctx) }
+  }, [live])
   const submit = useMutation({
-    mutationFn: () => api.post<{ attempt: QuizAttempt; quiz: Quiz }>(`/lms/quizzes/${id}/attempt`, { answers }),
+    mutationFn: () => api.post<{ attempt: QuizAttempt; quiz: Quiz }>(`/lms/quizzes/${id}/attempt`, { answers, integrity: signals }),
     onSuccess: (r) => {
       setResult(r)
       void qc.invalidateQueries({ queryKey: classKey })
@@ -48,7 +61,7 @@ export function QuizDialog({ id, classKey, kidMode, onClose }: { id: string; cla
           <div>
             <p className="mb-2 text-sm font-semibold">Scores</p>
             <ul className="grid gap-1 text-sm sm:grid-cols-2">
-              {data.attempts?.map((a) => <li key={a.id} className="flex justify-between rounded px-2 py-1 hover:bg-muted"><span>{a.learnerName}</span><span className="tabular-nums">{a.score}/{a.max}</span></li>)}
+              {data.attempts?.map((a) => <li key={a.id} className="flex items-center justify-between gap-2 rounded px-2 py-1 hover:bg-muted"><span className="flex-1">{a.learnerName}</span>{(a.integrity?.length ?? 0) > 0 && <Badge variant="warning" title={[...new Set(a.integrity!.map((x) => x.kind.toLowerCase().replace('_', ' ')))].join(', ')}>{a.integrity!.length} signal{a.integrity!.length > 1 ? 's' : ''}</Badge>}<span className="tabular-nums">{a.score}/{a.max}</span></li>)}
             </ul>
           </div>
         </div>
@@ -86,7 +99,7 @@ export function QuizDialog({ id, classKey, kidMode, onClose }: { id: string; cla
 
   const answered = answers.filter((a) => a !== undefined).length
   return (
-    <Dialog open onClose={onClose} wide title={quiz.title} description={`${quiz.questions.length} questions · ${quiz.timeLimitMin} min · one attempt`}
+    <Dialog open onClose={onClose} wide title={quiz.title} description={`${quiz.questions.length} questions · ${quiz.timeLimitMin} min${data.accommodation ? ` (${data.accommodation})` : ''} · one attempt · tab switches and copy/paste are noted for your teacher`}
       footer={<Button disabled={answered < quiz.questions.length} loading={submit.isPending} onClick={() => submit.mutate()}>Submit answers</Button>}>
       <Progress value={(answered / quiz.questions.length) * 100} className="mb-4" />
       <ol className="space-y-5">

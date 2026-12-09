@@ -5,6 +5,7 @@ import { getDb, persist } from './db'
 import type { Db } from './seed'
 import { ApiError, attendanceStats, audit, auth, byTenant, canSeeLearner, handle, pct, requireRole } from './handlers'
 import { reportCard } from './handlers-phase2'
+import { emitWebhook } from './webhooks'
 import { blockHash, credentialHash, generateIssuerKey, signCredential } from '@/lib/vc'
 import { gpaInfo, passMark } from '@/lib/frameworks'
 import type { Credential, CredentialTemplate, CreditRecord, Learner, LedgerBlock, Tenant, User, VerifiableCredential } from '@/types'
@@ -20,6 +21,8 @@ export const TEMPLATES: Record<CredentialTemplate, { name: string; description: 
   COURSE_COMPLETION: { name: 'Course completion', description: 'Completed an LMS course (≥ 80% of lessons and all quizzes attempted).', for: ['SCHOOL', 'COLLEGE', 'UNIVERSITY', 'TRAINING'], standard: 'Open Badges 3.0' },
   ATTENDANCE_BADGE: { name: 'Star Attendance badge', description: 'Attendance of 95% or more this term.', for: ['SCHOOL', 'COLLEGE', 'UNIVERSITY', 'TRAINING'], standard: 'Open Badges 3.0' },
   BONAFIDE: { name: 'Bonafide / enrolment letter', description: 'Confirms current enrolment — for scholarships, visas, internships and bank accounts.', for: ['SCHOOL', 'COLLEGE', 'UNIVERSITY', 'TRAINING'], standard: 'W3C VC 2.0' },
+  DOCTORAL_DEGREE: { name: 'Doctoral degree', description: 'Doctor of Philosophy, issued when the viva is passed.', for: [], standard: 'W3C VC 2.0 · Europass / NAD-ready' },
+  IDENTITY_CARD: { name: 'Identity card (e-ID)', description: 'Digital identity card issued from the ID cards module.', for: [], standard: 'W3C VC 2.0' },
   RESEARCH_MILESTONE: { name: 'Doctoral milestone', description: 'Certifies the latest completed PhD milestone (coursework, synopsis, progress review…).', for: ['UNIVERSITY', 'COLLEGE'], standard: 'W3C VC 2.0' },
 }
 
@@ -48,6 +51,8 @@ function termCredits(db: Db, learnerId: string, term?: string) {
 }
 
 function buildVc(db: Db, c: Credential, t: Tenant): VerifiableCredential {
+  if (c.template === 'IDENTITY_CARD') return buildIdVc(db, c, t)
+  if (c.template === 'DOCTORAL_DEGREE') return buildDegreeVc(db, c, t)
   const l = db.learners.find((x) => x.id === c.learnerId)!
   const term = db.terms.find((x) => x.tenantId === t.id && x.current)
   const badge = c.template === 'ATTENDANCE_BADGE' || c.template === 'COURSE_COMPLETION'
@@ -186,6 +191,10 @@ function eligibility(db: Db, t: Tenant, l: Learner, template: CredentialTemplate
     }
     case 'BONAFIDE':
       return { ok: true, reason: 'Enrolled' }
+    case 'DOCTORAL_DEGREE':
+      return { ok: false, reason: 'Issued automatically when the viva is passed' }
+    case 'IDENTITY_CARD':
+      return { ok: false, reason: 'Issue identity cards from the ID cards module' }
     case 'RESEARCH_MILESTONE': {
       const r = db.research.find((x) => x.learnerId === l.id)
       const done = r?.milestones.filter((m) => m.done) ?? []
@@ -194,10 +203,59 @@ function eligibility(db: Db, t: Tenant, l: Learner, template: CredentialTemplate
   }
 }
 
+/** Doctoral degree credential: the award, thesis title and supervisor. */
+function buildDegreeVc(db: Db, c: Credential, t: Tenant): VerifiableCredential {
+  const l = db.learners.find((x) => x.id === c.learnerId)!
+  const r = db.research.find((x) => x.learnerId === l.id)
+  const rec = db.phd.find((x) => x.learnerId === l.id)
+  const program = db.programs.find((p) => p.id === l.programId)
+  return {
+    '@context': [VC_CONTEXT],
+    id: `${base(t)}/credentials/${c.id}`,
+    type: ['VerifiableCredential', 'EducationalCredential', 'DegreeCredential'],
+    issuer: { id: didOf(t), name: t.name },
+    validFrom: c.issuedAt,
+    name: c.title,
+    credentialSubject: {
+      ...subjectBase(db, l),
+      degree: { type: 'DoctoralDegree', name: `Doctor of Philosophy (${program?.department ?? 'Research'})` },
+      thesisTitle: rec?.thesis?.title ?? r?.topic, supervisor: db.staff.find((s) => s.id === r?.supervisorId)?.name,
+      awardedOn: rec?.awardedOn, publications: rec?.publications.length ?? 0,
+    },
+    credentialStatus: {
+      id: `${base(t)}/status/revocation#${c.statusIndex}`, type: 'BitstringStatusListEntry', statusPurpose: 'revocation',
+      statusListIndex: String(c.statusIndex), statusListCredential: `${base(t)}/status/revocation`,
+    },
+  }
+}
+
+/** e-ID card credential: minimal identity data only (no DOB, address, phone or blood group). */
+function buildIdVc(db: Db, c: Credential, t: Tenant): VerifiableCredential {
+  const l = db.learners.find((x) => x.id === c.learnerId)
+  const st = l ? undefined : db.staff.find((x) => x.id === c.learnerId)
+  const subject: Record<string, unknown> = l
+    ? { ...subjectBase(db, l), role: 'Student', cardNumber: c.params?.cardNo }
+    : { id: `urn:unifiedtree:staff:${st?.id}`, type: ['Person'], name: st?.name, role: st?.designation, department: st?.department, employeeNo: st?.employeeNo, cardNumber: c.params?.cardNo }
+  return {
+    '@context': [VC_CONTEXT],
+    id: `${base(t)}/credentials/${c.id}`,
+    type: ['VerifiableCredential', 'IdentityCardCredential'],
+    issuer: { id: didOf(t), name: t.name },
+    validFrom: c.issuedAt,
+    ...(c.params?.validUntil ? { validUntil: c.params.validUntil } : {}),
+    name: c.title,
+    credentialSubject: subject,
+    credentialStatus: {
+      id: `${base(t)}/status/revocation#${c.statusIndex}`, type: 'BitstringStatusListEntry', statusPurpose: 'revocation',
+      statusListIndex: String(c.statusIndex), statusListCredential: `${base(t)}/status/revocation`,
+    },
+  }
+}
+
 function credentialRow(db: Db, c: Credential) {
   const l = db.learners.find((x) => x.id === c.learnerId)
   return {
-    id: c.id, learnerId: c.learnerId, learnerName: l ? `${l.firstName} ${l.lastName}` : '—', sectionName: db.sections.find((s) => s.id === l?.sectionId)?.name ?? '',
+    id: c.id, learnerId: c.learnerId, learnerName: l ? `${l.firstName} ${l.lastName}` : db.staff.find((x) => x.id === c.learnerId)?.name ?? '—', sectionName: db.sections.find((s) => s.id === l?.sectionId)?.name ?? '',
     template: c.template, title: c.title, issuedAt: c.issuedAt, issuedBy: c.issuedBy, status: c.status, revokedAt: c.revokedAt, revokeReason: c.revokeReason,
     shared: c.shared, digilocker: c.digilocker, hash: c.hash, statusIndex: c.statusIndex,
   }
@@ -265,6 +323,7 @@ export const phase3bHandlers = [
     }
     await ensureIssued(db)
     audit(db, user, `Issued ${issued.length} × “${b.title}” (${TEMPLATES[b.template].name}), signed and anchored`, 'Credentials')
+    if (issued.length) await emitWebhook(db, user.tenantId, 'credential.issued', { template: b.template, title: b.title, count: issued.length })
     persist()
     return { issued: issued.length, skipped }
   })),

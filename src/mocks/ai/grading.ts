@@ -67,3 +67,13 @@ export function similarPairs(subs: { id: string; learnerId: string; text: string
   }
   return out
 }
+
+/** Share of the document's 3-word shingles found in a source (better than Jaccard for long vs short texts). */
+export function containment(doc: string, source: string) {
+  const A = shingles(doc)
+  const B = shingles(source)
+  if (!A.size) return 0
+  let hit = 0
+  A.forEach((x) => B.has(x) && hit++)
+  return hit / A.size
+}

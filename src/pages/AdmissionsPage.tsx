@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Circle, ExternalLink, KanbanSquare, List, Plus, Search, UserCheck, XCircle } from 'lucide-react'
+import { CheckCircle2, Circle, Clock, ExternalLink, Inbox, KanbanSquare, List, Mail, PhoneCall, Plus, Search, TrendingUp, UserCheck, XCircle } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ApplicationRow } from '@/lib/apiTypes'
 import { errorMessage, useAcademics } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { appUrl, cn } from '@/lib/utils'
 import type { AdmissionStage, Application } from '@/types'
-import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Table, Tabs, Td, Th, useToast } from '@/components/ui'
+import { FollowUps } from './admissions/FollowUps'
+import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, StatCard, Table, Tabs, Td, Th, useToast } from '@/components/ui'
 
 export const STAGES: AdmissionStage[] = ['ENQUIRY', 'APPLIED', 'DOCS_VERIFIED', 'ASSESSMENT', 'OFFERED', 'ACCEPTED', 'ENROLLED', 'REJECTED']
 export const STAGE_NAME: Record<AdmissionStage, string> = {
@@ -22,11 +23,11 @@ export default function AdmissionsPage() {
   const { t } = useTranslation()
   const { tenant } = useMe()
   const f = useFormat()
-  const [view, setView] = useState<'board' | 'list'>('board')
+  const [view, setView] = useState<'board' | 'list' | 'follow'>('board')
   const [q, setQ] = useState('')
   const [programId, setProgramId] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(() => new URLSearchParams(window.location.search).get('new') === '1')
   const academics = useAcademics()
   const { data, isLoading } = useQuery({ queryKey: ['admissions'], queryFn: () => api.get<{ items: ApplicationRow[]; funnel: { stage: AdmissionStage; count: number }[] }>('/admissions') })
   const items = useMemo(
@@ -51,6 +52,24 @@ export default function AdmissionsPage() {
         }
       />
 
+      {data && (() => {
+        const all = data.items
+        const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString()
+        const fresh = all.filter((a) => a.createdAt >= weekAgo).length
+        const accepted = all.filter((a) => a.stage === 'ACCEPTED' || a.stage === 'ENROLLED').length
+        const offersMade = accepted + all.filter((a) => a.stage === 'OFFERED').length
+        const pendingOffers = all.filter((a) => a.stage === 'OFFERED').length
+        const stale = all.filter((a) => !['ENROLLED', 'REJECTED'].includes(a.stage) && a.updatedAt < weekAgo).length
+        const sources = Object.entries(all.reduce<Record<string, number>>((m, a) => { m[a.source] = (m[a.source] ?? 0) + 1; return m }, {})).sort((a, b) => b[1] - a[1])
+        return (
+          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Applications" value={f.number(all.length)} icon={<Inbox />} hint={`${fresh} new in the last 7 days`} />
+            <StatCard label="Offer acceptance" value={offersMade ? `${Math.round((accepted / offersMade) * 100)}%` : '—'} icon={<TrendingUp />} tone="success" hint={`${accepted} of ${offersMade} offers${sources[0] ? ` · most leads from ${sources[0][0].toLowerCase()}` : ''}`} />
+            <StatCard label="Offers awaiting reply" value={pendingOffers} icon={<Mail />} tone={pendingOffers ? 'info' : 'brand'} hint="follow up before seats lapse" />
+            <StatCard label="No action for 7+ days" value={stale} icon={<Clock />} tone={stale ? 'warning' : 'success'} hint="open applications going cold" />
+          </div>)
+      })()}
+
       {data && (
         <Card className="mb-4 overflow-x-auto p-4">
           <div className="flex min-w-[760px] items-end gap-2">
@@ -68,7 +87,7 @@ export default function AdmissionsPage() {
       )}
 
       <Card className="mb-4 flex flex-wrap items-center gap-3 p-4">
-        <Tabs value={view} onChange={setView} items={[{ value: 'board', label: <span className="flex items-center gap-1.5"><KanbanSquare className="size-4" />Board</span> }, { value: 'list', label: <span className="flex items-center gap-1.5"><List className="size-4" />List</span> }]} />
+        <Tabs value={view} onChange={setView} items={[{ value: 'board', label: <span className="flex items-center gap-1.5"><KanbanSquare className="size-4" />Board</span> }, { value: 'list', label: <span className="flex items-center gap-1.5"><List className="size-4" />List</span> }, { value: 'follow', label: <span className="flex items-center gap-1.5"><PhoneCall className="size-4" />Follow-ups</span> }]} />
         <div className="relative min-w-56 flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="ps-9" placeholder="Name, application no, phone…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('common.search')} />
@@ -79,7 +98,7 @@ export default function AdmissionsPage() {
         </Select>
       </Card>
 
-      {isLoading ? <Skeleton className="h-96" /> : !items.length ? <Card><EmptyState title={t('common.noData')} /></Card> : view === 'board' ? (
+      {view === 'follow' ? <FollowUps stageName={STAGE_NAME} onOpen={setOpenId} /> : isLoading ? <Skeleton className="h-96" /> : !items.length ? <Card><EmptyState title={t('common.noData')} /></Card> : view === 'board' ? (
         <div className="flex gap-3 overflow-x-auto pb-3">
           {STAGES.map((s) => {
             const col = items.filter((a) => a.stage === s)
@@ -91,7 +110,7 @@ export default function AdmissionsPage() {
                 <div className="space-y-2">
                   {col.map((a) => (
                     <button key={a.id} onClick={() => setOpenId(a.id)} className="block w-full cursor-pointer text-start">
-                      <Card className="p-3 transition hover:shadow-md">
+                      <Card className="p-3 transition-colors hover:border-border-strong">
                         <p className="font-medium">{a.applicantName}</p>
                         <p className="truncate text-xs text-muted-foreground">{a.programName}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-1">

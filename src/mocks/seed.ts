@@ -1,14 +1,28 @@
 // Deterministic demo data for three fully populated tenants plus onboarding tenants.
+import { crest } from './crest'
 import { seedPhase2 } from './seed-phase2'
 import { seedPhase3 } from './seed-phase3'
 import { seedPhase3b } from './seed-phase3b'
+import { seedIdCards } from './seed-idcards'
+import { seedOps } from './seed-ops'
+import { seedResearch } from './seed-research'
+import { seedPhase4 } from './seed-phase4'
+import { seedPhase5 } from './seed-phase5'
+import { seedPhase7 } from './seed-phase7'
+import { seedPhase8 } from './seed-phase8'
+import { seedPhase9 } from './seed-phase9'
+import { seedFeeHistory, seedPhase10, seedReportInputs, seedRte } from './seed-phase10'
+import { seedGrowth } from './seed-growth'
+import { seedRoles } from './seed-roles'
 import type { IssuerKey } from '@/lib/vc'
 import type {
+  TopicSet, InsightReview, StaffRole, Activity, ActivityAssessment, ActivityEnrolment, ActivitySession, Competition, GrowthGoal, PracticeSet, QuestionMarks,
   AttendanceSheet, AttendanceStatus, AuditEntry, Course, Learner, LevelCode, Period, Program,
   ResearchProfile, ResearchStage, Section, Staff, Tenant, Term, TimetableSlot, User,
   Application, Assessment, MarkSheet, FeeStructure, Invoice, Announcement, MessageThread, Book, Loan,
   Lesson, Assignment, Submission, Quiz, QuizAttempt, LiveSession, Credential, LedgerBlock, CreditRecord,
-} from '@/types'
+  IdCard, CardBatch, PrintOrder,
+  SalaryStructure, LeaveRequest, PayrollRun, BusRoute, HostelBlock, HostelAllocation, HpcRecord, PhdRecord, PlacementDrive, PlacementApplication, Alumnus, MentorshipRequest, InstalledIntegration, AllotmentRound, MessageDelivery, ForumThread, ApiKey, Webhook, WebhookDelivery, CredentialOffer, GateEvent, BankQuestion, QuestionPaper, OmrResult, ExamSeating, SafeguardingCase, MoodCheckin, PickupPass, Iep, Substitution, InstalmentPlan, ReadingRecord, HouseAward, Grant, Equipment, EquipmentBooking, CertificateIssue, PromotionRun, HomeworkEntry, HealthRecord, Incident, Visitor, GatePass, CalendarEvent, PtmSlot, FeedbackResponse, FeedbackReceipt, MentorMeeting, ElectiveOffer, ElectiveChoice, Condonation, RevalRequest, Grievance, Journal, BankLine, StockItem, StockMove, Vendor, PurchaseOrder, SyllabusUnit, LessonPlan, OsmBundle, AnswerScript, AffiliationApp, LiveAttendance, LiveChat, DailyLog, Moment, PhotoConsentRecord, MilestoneStatus, Observation, NumeracyCheck, PermissionSlip, RteDraw, MealDay, MedicineRequest, ShopItem, ShopOrder, DaycarePlan, DaycareSession, OutcomeRecord, CoScholastic, InternalMark } from '@/types'
 
 export interface Db {
   version: number
@@ -45,9 +59,84 @@ export interface Db {
   ledger: LedgerBlock[]
   creditRecords: CreditRecord[]
   issuerKeys: Record<string, IssuerKey>
+  idCards: IdCard[]
+  cardBatches: CardBatch[]
+  printOrders: PrintOrder[]
+  salaries: SalaryStructure[]
+  leaveRequests: LeaveRequest[]
+  payrollRuns: PayrollRun[]
+  busRoutes: BusRoute[]
+  hostelBlocks: HostelBlock[]
+  hostelAllocations: HostelAllocation[]
+  hpc: HpcRecord[]
+  phd: PhdRecord[]
+  placementDrives: PlacementDrive[]
+  placementApplications: PlacementApplication[]
+  alumni: Alumnus[]
+  mentorship: MentorshipRequest[]
+  integrations: InstalledIntegration[]
+  allotments: AllotmentRound[]
+  deliveries: MessageDelivery[]
+  forum: ForumThread[]
+  apiKeys: ApiKey[]
+  webhooks: Webhook[]
+  webhookDeliveries: WebhookDelivery[]
+  credentialOffers: CredentialOffer[]
+  gateEvents: GateEvent[]
+  questionBank: BankQuestion[]
+  papers: QuestionPaper[]
+  omrResults: OmrResult[]
+  seating: ExamSeating[]
+  safeguarding: SafeguardingCase[]
+  moods: MoodCheckin[]
+  pickupPasses: PickupPass[]
+  ieps: Iep[]
+  substitutions: Substitution[]
+  instalmentPlans: InstalmentPlan[]
+  reading: ReadingRecord[]
+  houseAwards: HouseAward[]
+  grants: Grant[]
+  equipment: Equipment[]
+  equipmentBookings: EquipmentBooking[]
+  certificates: CertificateIssue[]
+  promotions: PromotionRun[]
+  homework: HomeworkEntry[]
+  health: HealthRecord[]
+  incidents: Incident[]
+  visitors: Visitor[]
+  gatePasses: GatePass[]
+  events: CalendarEvent[]
+  ptmSlots: PtmSlot[]
+  feedback: FeedbackResponse[]
+  feedbackReceipts: FeedbackReceipt[]
+  mentorMeetings: MentorMeeting[]
+  electives: ElectiveOffer[]
+  electiveChoices: ElectiveChoice[]
+  condonations: Condonation[]
+  revaluations: RevalRequest[]
+  grievances: Grievance[]
+  mentors: Record<string, string> // learnerId -> mentor staffId
+  journals: Journal[]
+  bankLines: BankLine[]
+  stockItems: StockItem[]
+  stockMoves: StockMove[]
+  vendors: Vendor[]
+  purchaseOrders: PurchaseOrder[]
+  syllabus: SyllabusUnit[]
+  lessonPlans: LessonPlan[]
+  osmBundles: OsmBundle[]
+  answerScripts: AnswerScript[]
+  affiliations: AffiliationApp[]
+  liveAttendance: LiveAttendance[]
+  liveChat: LiveChat[]
+  dailyLogs: DailyLog[]; moments: Moment[]; photoConsent: PhotoConsentRecord[]; milestones: MilestoneStatus[]; observations: Observation[]; numeracy: NumeracyCheck[]
+  permissionSlips: PermissionSlip[]; rteDraws: RteDraw[]; meals: MealDay[]; medicines: MedicineRequest[]; shopItems: ShopItem[]; shopOrders: ShopOrder[]
+  daycarePlans: DaycarePlan[]; daycareSessions: DaycareSession[]; outcomes: OutcomeRecord[]
+  coScholastic: CoScholastic[]; internalMarks: InternalMark[]
+  questionMarks: QuestionMarks[]; activities: Activity[]; activityEnrolments: ActivityEnrolment[]; activitySessions: ActivitySession[]; activityAssessments: ActivityAssessment[]; competitions: Competition[]; goals: GrowthGoal[]; practice: PracticeSet[]; staffRoles: StaffRole[]; insightReviews: InsightReview[]; topicSets: TopicSet[]
 }
 
-export const DB_VERSION = 9
+export const DB_VERSION = 50
 
 // ---------- helpers ----------
 function mulberry32(seed: number) {
@@ -67,12 +156,12 @@ export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1 // Mon=1..Sun=7
 
-const IN_FIRST_F = ['Aanya', 'Diya', 'Ishita', 'Kavya', 'Meera', 'Nisha', 'Priya', 'Riya', 'Saanvi', 'Tara', 'Ananya', 'Pooja', 'Lakshmi', 'Fatima', 'Harleen', 'Sneha', 'Divya', 'Zara', 'Aditi', 'Neha']
-const IN_FIRST_M = ['Aarav', 'Vihaan', 'Arjun', 'Kabir', 'Rohan', 'Ishaan', 'Aditya', 'Karthik', 'Rahul', 'Siddharth', 'Varun', 'Imran', 'Gurpreet', 'Manoj', 'Nikhil', 'Pranav', 'Rizwan', 'Tejas', 'Yash', 'Dev']
-const IN_LAST = ['Sharma', 'Iyer', 'Reddy', 'Nair', 'Patel', 'Gupta', 'Khan', 'Singh', 'Das', 'Menon', 'Joshi', 'Kulkarni', 'Banerjee', 'Rao', 'Mehta', 'Pillai', 'Chatterjee', 'Fernandes', 'Hegde', 'Shetty']
-const INTL_FIRST_F = ['Layla', 'Amira', 'Sofia', 'Chen Wei', 'Aisha', 'Elena', 'Hana', 'Maryam', 'Olivia', 'Priya', 'Noor', 'Yuki', 'Grace', 'Zainab', 'Ines']
-const INTL_FIRST_M = ['Omar', 'Yusuf', 'Lucas', 'Arjun', 'Hamza', 'Daniel', 'Kenji', 'Ali', 'Mateo', 'Karim', 'Samuel', 'Ibrahim', 'Leo', 'Rashid', 'Tariq']
-const INTL_LAST = ['Al Mansoori', 'Haddad', 'Rossi', 'Wang', 'Khan', 'Petrov', 'Tanaka', 'Nasser', 'Smith', 'Menon', 'Okafor', 'Al Hashimi', 'García', 'Schmidt', 'Rahman']
+const IN_FIRST_F = ['Aanya', 'Diya', 'Ishita', 'Kavya', 'Meera', 'Nisha', 'Priya', 'Riya', 'Saanvi', 'Tanvi', 'Ananya', 'Aditi', 'Avni', 'Bhavya', 'Charvi', 'Deepika', 'Divya', 'Gauri', 'Harini', 'Ira', 'Janhavi', 'Khushi', 'Lavanya', 'Mahima', 'Mitali', 'Navya', 'Nandini', 'Pallavi', 'Pooja', 'Rhea', 'Ruhani', 'Sanjana', 'Shreya', 'Siya', 'Sneha', 'Tara', 'Trisha', 'Vaishnavi', 'Yashvi', 'Zoya', 'Fatima', 'Sana', 'Harleen', 'Simran', 'Anjali', 'Keerthana', 'Lakshmi', 'Swathi', 'Madhura', 'Ritika']
+const IN_FIRST_M = ['Aarav', 'Vihaan', 'Arjun', 'Kabir', 'Rohan', 'Ishaan', 'Aditya', 'Dev', 'Karan', 'Rahul', 'Advait', 'Arnav', 'Atharv', 'Ayaan', 'Dhruv', 'Harsh', 'Krish', 'Laksh', 'Manav', 'Nikhil', 'Om', 'Pranav', 'Reyansh', 'Rudra', 'Sahil', 'Shaurya', 'Siddharth', 'Tanmay', 'Varun', 'Vedant', 'Yash', 'Zaid', 'Imran', 'Faizan', 'Gurpreet', 'Harjot', 'Karthik', 'Surya', 'Vignesh', 'Abhishek', 'Aniket', 'Chirag', 'Darsh', 'Hrithik', 'Kunal', 'Mohit', 'Naveen', 'Parth', 'Rishi', 'Tejas']
+const IN_LAST = ['Sharma', 'Iyer', 'Reddy', 'Nair', 'Patel', 'Gupta', 'Khan', 'Singh', 'Das', 'Menon', 'Rao', 'Joshi', 'Kulkarni', 'Bhat', 'Naidu', 'Pillai', 'Shetty', 'Hegde', 'Mehta', 'Banerjee', 'Chatterjee', 'Mukherjee', 'Agarwal', 'Bansal', 'Chopra', 'Desai', 'Deshpande', 'Gowda', 'Jain', 'Kapoor', 'Kaur', 'Krishnan', 'Malhotra', 'Mishra', 'Nayak', 'Pandey', 'Qureshi', 'Rajan', 'Saxena', 'Sinha', 'Srinivasan', 'Thakur', 'Tiwari', 'Varma', 'Verma', 'Yadav', 'Fernandes', 'D’Souza', 'Ahmed', 'Bose']
+const INTL_FIRST_F = ['Layla', 'Amira', 'Sofia', 'Chen Wei', 'Aisha', 'Elena', 'Fatima', 'Grace', 'Hana', 'Isabella', 'Maryam', 'Noor', 'Olivia', 'Priya', 'Zara', 'Ava', 'Chloe', 'Emma', 'Hessa', 'Jana', 'Lina', 'Mei', 'Mia', 'Nadia', 'Reem', 'Salma', 'Sara', 'Yasmin', 'Yuki', 'Leila']
+const INTL_FIRST_M = ['Omar', 'Yusuf', 'Lucas', 'Arjun', 'Hamza', 'Daniel', 'Ethan', 'Faisal', 'Hiro', 'Ivan', 'Khalid', 'Mateo', 'Noah', 'Rashid', 'Zayed', 'Adam', 'Ali', 'Ben', 'Carlos', 'David', 'Ibrahim', 'James', 'Kenji', 'Leo', 'Majid', 'Nasser', 'Ryan', 'Saif', 'Tariq', 'Wei']
+const INTL_LAST = ['Al Mansoori', 'Haddad', 'Rossi', 'Wang', 'Khan', 'Petrov', 'Smith', 'Tanaka', 'Garcia', 'Okafor', 'Al Nuaimi', 'Fernandes', 'Kim', 'Müller', 'Hassan', 'Al Hashimi', 'Al Suwaidi', 'Brown', 'Chen', 'Dubois', 'Eriksson', 'Ibrahim', 'Jones', 'Kowalski', 'Lopez', 'Mensah', 'Nakamura', 'Park', 'Santos', 'Yilmaz']
 const INTL_NATIONALITY = ['AE', 'IN', 'EG', 'JO', 'PK', 'GB', 'CN', 'NG', 'IT', 'RU', 'JP', 'ES', 'DE', 'BD', 'LB']
 
 interface NamePool { f: string[]; m: string[]; last: string[] }
@@ -206,10 +295,21 @@ function buildTimetable(c: Ctx, daysPerWeek: number[], periodsPerDay: number) {
       (co) => co.programId === section.programId && (section.semester === undefined || co.semester === section.semester),
     )
     if (!courses.length) continue
+    // weekly load by subject: core subjects (English, Maths) most, activities fewest; every subject gets periods
+    const total = daysPerWeek.length * periodsPerDay
+    const weight = (co: Course) => (co.type === 'ACTIVITY' ? 0.55 : co.type === 'LAB' ? 0.9 : /english|math/i.test(co.name) ? 1.3 : 1)
+    const sumW = courses.reduce((a, co) => a + weight(co), 0)
+    const alloc = courses.map((co) => Math.max(1, Math.floor((total * weight(co)) / sumW)))
+    const order = courses.map((co, i) => ({ i, rem: (total * weight(co)) / sumW - Math.floor((total * weight(co)) / sumW) })).sort((a, b) => b.rem - a.rem)
+    for (let j = 0; alloc.reduce((a, x) => a + x, 0) < total; j++) alloc[order[j % order.length].i]++
+    while (alloc.reduce((a, x) => a + x, 0) > total) alloc[alloc.indexOf(Math.max(...alloc))]--
+    const seq: Course[] = []
+    const left = [...alloc]
+    while (seq.length < total) courses.forEach((co, i) => { if (left[i] > 0 && seq.length < total) { seq.push(co); left[i]-- } })
     let k = 0
     for (const day of daysPerWeek) {
       for (let period = 1; period <= periodsPerDay; period++) {
-        const course = courses[(k + day) % courses.length]
+        const course = seq[k % seq.length]
         k++
         const subjectMatch = (s: Staff & { _subjects?: string[] }) =>
           (s._subjects ?? []).some((sub) => course.name.toLowerCase().includes(sub.toLowerCase()))
@@ -243,6 +343,16 @@ function buildAttendance(c: Ctx, now: Date, days: number) {
   learners.forEach((l) => propensity.set(l.id, rand() < 0.12 ? 0.55 + rand() * 0.2 : 0.82 + rand() * 0.17))
   const bySection = new Map<string, Learner[]>()
   learners.forEach((l) => bySection.set(l.sectionId, [...(bySection.get(l.sectionId) ?? []), l]))
+  if (c.tenant.weekDays.includes(isoWeekday(now))) {
+    const date = isoDate(now)
+    ;[...bySection.entries()].forEach(([sectionId, list], k) => {
+      if (k % 9 === 4) return // a couple of classes still to mark
+      const marks: Record<string, AttendanceStatus> = {}
+      for (const l of list) { const p = propensity.get(l.id)!; marks[l.id] = rand() < p ? (rand() < 0.04 ? 'L' : 'P') : rand() < 0.2 ? 'E' : 'A' }
+      const section = c.db.sections.find((s) => s.id === sectionId)
+      c.db.attendance.push({ id: `${sectionId}|${date}`, tenantId: c.tenant.id, sectionId, date, marks, markedBy: section?.classTeacherId ?? 'system', markedAt: `${date}T09:05:00` })
+    })
+  }
   const d = new Date(now)
   let produced = 0
   while (produced < days) {
@@ -331,7 +441,7 @@ function seedGreenfield(db: Db, now: Date) {
     id: 'gps', name: 'Greenfield Public School', shortName: 'GPS', type: 'SCHOOL',
     levels: ['PRE_PRIMARY', 'PRIMARY', 'MIDDLE', 'SECONDARY', 'SENIOR_SECONDARY'],
     framework: 'CBSE', country: 'IN', city: 'Bengaluru', region: 'IN', currency: 'INR', defaultLanguage: 'en',
-    timezone: 'Asia/Kolkata', weekDays: [1, 2, 3, 4, 5, 6], brandColor: '#16a34a', subdomain: 'greenfield',
+    timezone: 'Asia/Kolkata', weekDays: [1, 2, 3, 4, 5, 6], brandColor: '#16a34a', logo: crest('GPS', '#15803d'), motto: 'Learn · Lead · Serve', subdomain: 'greenfield',
     plan: 'GROWTH', status: 'ACTIVE', createdAt: '2024-03-12',
   }
   db.tenants.push(tenant)
@@ -372,7 +482,7 @@ function seedGreenfield(db: Db, now: Date) {
     addCourses(c, p, gr.subjects.map((s) => [s, 0, s.includes('Art') || s.includes('Physical') ? 'ACTIVITY' : 'CORE'] as [string, number, Course['type']]))
     for (const sec of ['A', 'B']) {
       const s = addSection(c, p, `${gr.code}-${sec}`, 'Term 2', `Room ${room++}`)
-      addLearners(c, p, s, 7, gr.num, now)
+      addLearners(c, p, s, gr.num <= 1 ? 24 : 32, gr.num, now) // realistic class sizes (pre-primary smaller)
     }
   }
   buildTimetable(c, tenant.weekDays, 6)
@@ -446,7 +556,7 @@ function seedIndus(db: Db, now: Date) {
     addCourses(c, p, pr.courses)
     for (const sem of isPG ? [1, 3] : [1, 3, 5, 7]) {
       const s = addSection(c, p, `${pr.code}-S${sem}`, `Semester ${sem}`, `${isPG ? 'PG' : 'LH'}-${room++}`, sem)
-      addLearners(c, p, s, isPG ? 6 : 8, Math.ceil(sem / 2) - 1, now)
+      addLearners(c, p, s, isPG ? 18 : 36, Math.ceil(sem / 2) - 1, now)
     }
   }
   buildTimetable(c, tenant.weekDays, 6)
@@ -457,7 +567,7 @@ function seedMeridian(db: Db, now: Date) {
   const tenant: Tenant = {
     id: 'mru', name: 'Meridian Research University', shortName: 'MRU', type: 'UNIVERSITY',
     levels: ['UG', 'PG', 'PHD'], framework: 'BOLOGNA_ECTS', country: 'AE', city: 'Dubai', region: 'ME', currency: 'AED',
-    defaultLanguage: 'en', timezone: 'Asia/Dubai', weekDays: [1, 2, 3, 4, 5], brandColor: '#7c3aed',
+    defaultLanguage: 'en', timezone: 'Asia/Dubai', weekDays: [1, 2, 3, 4, 5], brandColor: '#7c3aed', logo: crest('MRU', '#6d28d9'), motto: 'Lux et Veritas',
     subdomain: 'meridian', plan: 'ENTERPRISE', status: 'ACTIVE', createdAt: '2025-01-15',
   }
   db.tenants.push(tenant)
@@ -482,12 +592,12 @@ function seedMeridian(db: Db, now: Date) {
   fac.forEach(([d, dept, subs]) => addStaff(c, d, dept, 'PhD', subs, d !== 'Assistant Professor'))
 
   const programs: { name: string; code: string; level: LevelCode; dept: string; terms: number; sems: number[]; courses: [string, number, Course['type'], number][]; perSection: number }[] = [
-    { name: 'BSc Computer Science', code: 'BSCCS', level: 'UG', dept: 'Computer Science', terms: 6, sems: [1, 3, 5], perSection: 8, courses: [
+    { name: 'BSc Computer Science', code: 'BSCCS', level: 'UG', dept: 'Computer Science', terms: 6, sems: [1, 3, 5], perSection: 30, courses: [
       ['Programming Fundamentals', 6, 'CORE', 1], ['Calculus I', 6, 'CORE', 1], ['Academic Writing', 3, 'CORE', 1], ['Islamic Studies & UAE Society', 3, 'CORE', 1],
       ['Data Structures & Algorithms', 6, 'CORE', 3], ['Linear Algebra', 6, 'CORE', 3], ['Databases', 6, 'CORE', 3],
       ['Artificial Intelligence', 6, 'CORE', 5], ['Distributed Systems', 6, 'CORE', 5], ['Software Engineering Project', 9, 'RESEARCH', 5],
     ] },
-    { name: 'MSc Data Science', code: 'MSCDS', level: 'PG', dept: 'Computer Science', terms: 4, sems: [1, 3], perSection: 7, courses: [
+    { name: 'MSc Data Science', code: 'MSCDS', level: 'PG', dept: 'Computer Science', terms: 4, sems: [1, 3], perSection: 18, courses: [
       ['Statistical Learning', 7.5, 'CORE', 1], ['Big Data Systems', 7.5, 'CORE', 1], ['Probability for Data Science', 7.5, 'CORE', 1], ['Ethics of AI', 5, 'CORE', 1],
       ['Machine Learning at Scale', 7.5, 'CORE', 3], ['MSc Thesis', 30, 'RESEARCH', 3],
     ] },
@@ -570,6 +680,8 @@ export function createSeed(now = new Date()): Db {
     applications: [], assessments: [], marks: [], feeStructures: [], invoices: [], announcements: [], threads: [], books: [], loans: [],
     lessons: [], assignments: [], submissions: [], quizzes: [], quizAttempts: [], liveSessions: [], lessonDone: {},
     credentials: [], ledger: [], creditRecords: [], issuerKeys: {},
+    idCards: [], cardBatches: [], printOrders: [],
+    salaries: [], leaveRequests: [], payrollRuns: [], busRoutes: [], hostelBlocks: [], hostelAllocations: [], hpc: [], phd: [], placementDrives: [], placementApplications: [], alumni: [], mentorship: [], integrations: [], allotments: [], deliveries: [], forum: [], apiKeys: [], webhooks: [], webhookDeliveries: [], credentialOffers: [], gateEvents: [], questionBank: [], papers: [], omrResults: [], seating: [], safeguarding: [], moods: [], pickupPasses: [], ieps: [], substitutions: [], instalmentPlans: [], reading: [], houseAwards: [], grants: [], equipment: [], equipmentBookings: [], certificates: [], promotions: [], homework: [], health: [], incidents: [], visitors: [], gatePasses: [], events: [], ptmSlots: [], feedback: [], feedbackReceipts: [], mentorMeetings: [], electives: [], electiveChoices: [], condonations: [], revaluations: [], grievances: [], mentors: {}, journals: [], bankLines: [], stockItems: [], stockMoves: [], vendors: [], purchaseOrders: [], syllabus: [], lessonPlans: [], osmBundles: [], answerScripts: [], affiliations: [], liveAttendance: [], liveChat: [], dailyLogs: [], moments: [], photoConsent: [], milestones: [], observations: [], numeracy: [], permissionSlips: [], rteDraws: [], meals: [], medicines: [], shopItems: [], shopOrders: [], daycarePlans: [], daycareSessions: [], outcomes: [], coScholastic: [], internalMarks: [], questionMarks: [], activities: [], activityEnrolments: [], activitySessions: [], activityAssessments: [], competitions: [], goals: [], practice: [], staffRoles: [], insightReviews: [], topicSets: [],
   }
   seedGreenfield(db, now)
   seedIndus(db, now)
@@ -580,6 +692,20 @@ export function createSeed(now = new Date()): Db {
   seedPhase2(db, now)
   seedPhase3(db, now)
   seedPhase3b(db, now)
+  seedIdCards(db, now)
+  seedOps(db, now)
+  seedResearch(db, now)
+  seedPhase4(db, now)
+  seedPhase5(db, now)
+  seedPhase7(db, now)
+  seedPhase8(db, now)
+  seedFeeHistory(db, now)
+  seedPhase9(db, now)
+  seedPhase10(db, now)
+  seedRte(db, now)
+  seedReportInputs(db)
+  seedGrowth(db, now)
+  seedRoles(db)
   const at = now.toISOString()
   db.audit.push(
     { id: 'a1', tenantId: 'gps', actor: 'System', action: 'Seeded demo data', entity: 'Tenant', at },

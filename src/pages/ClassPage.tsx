@@ -12,9 +12,10 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Pa
 import { AssistantChat } from '@/components/AssistantChat'
 import { AssignmentDialog, NewAssignmentDialog } from './lms/AssignmentDialogs'
 import { NewQuizDialog, QuizDialog } from './lms/QuizDialogs'
+import { ActivityTab, ForumTab, PathTab } from './lms/ClassExtras'
 import { NewLessonDialog, NewLiveDialog } from './lms/CreateDialogs'
 
-type Tab = 'lessons' | 'assignments' | 'quizzes' | 'live' | 'progress'
+type Tab = 'lessons' | 'assignments' | 'quizzes' | 'live' | 'progress' | 'discussion' | 'path' | 'activity'
 
 export default function ClassPage() {
   const { sectionId = '', courseId = '' } = useParams()
@@ -56,9 +57,11 @@ export default function ClassPage() {
     { value: 'assignments', label: `Assignments (${data.assignments.length})` },
     { value: 'quizzes', label: `Quizzes (${data.quizzes.length})` },
     { value: 'live', label: `Live classes (${data.live.length})` },
-    ...(teacher ? [{ value: 'progress' as const, label: 'Progress' }] : []),
+    { value: 'discussion', label: data.kidMode ? 'Ask & share' : 'Discussion' },
+    { value: 'path', label: teacher ? 'Mastery' : data.kidMode ? 'What next?' : 'My learning path' },
+    ...(teacher ? [{ value: 'progress' as const, label: 'Progress' }, { value: 'activity' as const, label: 'Activity (xAPI)' }] : []),
   ]
-  const addLabel: Record<Tab, string | null> = { lessons: 'Lesson', assignments: 'Assignment', quizzes: 'Quiz', live: 'Live class', progress: null }
+  const addLabel: Record<Tab, string | null> = { lessons: 'Lesson', assignments: 'Assignment', quizzes: 'Quiz', live: 'Live class', progress: null, discussion: null, path: null, activity: null }
 
   return (
     <div className={cn(data.kidMode && 'kids-font')}>
@@ -143,7 +146,7 @@ export default function ClassPage() {
             const overdue = a.dueAt < now
             return (
               <button key={a.id} onClick={() => setOpenAssignment(a.id)} className="cursor-pointer text-start">
-                <Card className="h-full p-4 transition hover:shadow-md">
+                <Card className="h-full p-4 transition-colors hover:border-border-strong">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold">{a.title}</p>
                     {teacher ? <Badge variant={a.submitted - a.graded > 0 ? 'warning' : 'muted'}>{a.submitted - a.graded} to grade</Badge>
@@ -164,7 +167,7 @@ export default function ClassPage() {
           {!data.quizzes.length && <Card className="md:col-span-2"><EmptyState icon={<HelpCircle />} title="No quizzes" /></Card>}
           {data.quizzes.map((q) => (
             <button key={q.id} onClick={() => setOpenQuiz(q.id)} className="cursor-pointer text-start">
-              <Card className="h-full p-4 transition hover:shadow-md">
+              <Card className="h-full p-4 transition-colors hover:border-border-strong">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold">{q.title}</p>
                   {teacher ? <Badge variant="muted">avg {q.avgPct ?? '—'}%</Badge> : q.mine ? <Badge variant="success">{q.mine.score}/{q.mine.max}</Badge> : <Badge variant="warning">Take quiz</Badge>}
@@ -193,7 +196,7 @@ export default function ClassPage() {
                       <p className="text-xs text-muted-foreground">{f.date(v.startsAt, { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {v.minutes} min</p>
                     </div>
                     {past ? <Badge variant="muted">Ended</Badge> : (
-                      <a href={v.joinUrl} target="_blank" rel="noreferrer noopener"><Button size="sm" variant={live ? 'default' : 'outline'}><ExternalLink />{live ? 'Join now' : 'Join link'}</Button></a>
+                      <div className="flex gap-2"><Button size="sm" variant={live ? 'default' : 'outline'} onClick={() => navigate(`/live/${v.id}`)}><Video />{live ? 'Join classroom' : 'Open classroom'}</Button>{v.joinUrl && <a href={v.joinUrl} target="_blank" rel="noreferrer noopener"><Button size="sm" variant="ghost"><ExternalLink />Meeting link</Button></a>}</div>
                     )}
                   </li>
                 )
@@ -246,6 +249,9 @@ export default function ClassPage() {
       {dialog === 'quiz' && <NewQuizDialog sectionId={sectionId} courseId={courseId} onClose={() => setDialog(null)} />}
       {dialog === 'live' && <NewLiveDialog sectionId={sectionId} courseId={courseId} onClose={() => setDialog(null)} />}
       {openAssignment && <AssignmentDialog id={openAssignment} classKey={key} onClose={() => setOpenAssignment(null)} />}
+      {tab === 'discussion' && <ForumTab sectionId={sectionId} courseId={courseId} kid={data.kidMode} />}
+      {tab === 'path' && <PathTab sectionId={sectionId} courseId={courseId} onLesson={(id) => { setTab('lessons'); setParams({ lesson: id }) }} onQuiz={(id) => { setTab('quizzes'); setOpenQuiz(id) }} />}
+      {tab === 'activity' && teacher && <ActivityTab sectionId={sectionId} courseId={courseId} />}
       {openQuiz && <QuizDialog id={openQuiz} classKey={key} kidMode={data.kidMode} onClose={() => setOpenQuiz(null)} />}
     </div>
   )

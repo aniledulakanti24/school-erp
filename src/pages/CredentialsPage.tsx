@@ -177,7 +177,7 @@ function IssueWizard({ onDone }: { onDone: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {templates.data?.map((x) => (
           <button key={x.code} onClick={() => setTemplate(x.code)} className="cursor-pointer text-start">
-            <Card className={cn('h-full p-4 transition hover:shadow-md', template === x.code && 'border-brand ring-2 ring-brand/30')}>
+            <Card className={cn('h-full p-4 transition-colors hover:border-border-strong', template === x.code && 'border-brand ring-2 ring-brand/30')}>
               <p className="flex items-center gap-2 font-semibold">{x.standard.includes('Open Badges') ? <Award className="size-4 text-warning" /> : <BadgeCheck className="size-4 text-brand" />}{x.name}</p>
               <p className="mt-1 text-sm text-muted-foreground">{x.description}</p>
               <Badge variant="outline" className="mt-2">{x.standard}</Badge>
@@ -316,7 +316,7 @@ function Trust({ info }: { info?: IssuerInfo }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-brand" />Issuer identity</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-muted-foreground" />Issuer identity</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
           <div><p className="text-xs text-muted-foreground">Decentralised identifier (did:web)</p><p className="font-mono">{info.did}</p></div>
           <div><p className="text-xs text-muted-foreground">Published at</p><p className="font-mono text-xs">{info.didUrl}</p></div>
@@ -326,7 +326,7 @@ function Trust({ info }: { info?: IssuerInfo }) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Link2 className="size-5 text-brand" />Anchoring ledger</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Link2 className="size-4 text-muted-foreground" />Anchoring ledger</CardTitle>
           <Button size="sm" variant="outline" loading={busy} onClick={() => void verifyChain()}>Verify whole chain</Button>
         </CardHeader>
         <CardContent>

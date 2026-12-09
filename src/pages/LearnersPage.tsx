@@ -2,14 +2,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, GraduationCap, Plus, Search } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Bus, CalendarCheck, Download, GraduationCap, IdCard, MessageSquare, Plus, Search, Upload, UserCog, UserPlus, Users } from 'lucide-react'
+import { BulkBar, BulkMessageDialog } from '@/components/Bulk'
+import { downloadFile, toCsv } from '@/lib/utils'
+import type { BusRoute } from '@/types'
 import { api, qs } from '@/lib/api'
 import type { LearnerRow } from '@/lib/apiTypes'
 import { errorMessage, useAcademics } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { LEVEL_ORDER } from '@/lib/frameworks'
 import type { Guardian, Learner } from '@/types'
-import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Table, Td, Th, useToast } from '@/components/ui'
+import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, StatCard, Table, Tabs, Td, Th, useToast } from '@/components/ui'
+import { LearnerFace } from '@/components/ChildSwitcher'
+
+type Summary = { total: number; girls: number; boys: number; avgAttendance: number | null; low: number; watch: number; newThisYear: number; missingId: number }
 
 export default function LearnersPage() {
   const { t } = useTranslation()
@@ -23,24 +29,38 @@ export default function LearnersPage() {
   const [programId, setProgramId] = useState('')
   const [sectionId, setSectionId] = useState('')
   const [page, setPage] = useState(1)
+  const [att, setAtt] = useState<'' | 'low' | 'watch' | 'new'>('')
+  const [campusId, setCampusId] = useState('')
   const isAdmin = user.role === 'INST_ADMIN'
   const academics = useAcademics()
+  const [picked, setPicked] = useState<Map<string, LearnerRow>>(new Map())
+  const [bulk, setBulk] = useState<null | 'message' | 'move' | 'route' | 'status'>(null)
+  const clearPicked = () => setPicked(new Map())
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(q), 250)
     return () => clearTimeout(id)
   }, [q])
-  useEffect(() => setPage(1), [debounced, level, programId, sectionId])
+  useEffect(() => setPage(1), [debounced, level, programId, sectionId, att, campusId])
 
   const { data, isLoading } = useQuery({
-    queryKey: ['learners', debounced, level, programId, sectionId, page],
-    queryFn: () => api.get<{ items: LearnerRow[]; total: number; pageSize: number }>(`/learners${qs({ q: debounced, level, programId, sectionId, page, status: 'ACTIVE' })}`),
+    queryKey: ['learners', debounced, level, programId, sectionId, page, att, campusId],
+    queryFn: () => api.get<{ items: LearnerRow[]; total: number; pageSize: number; summary: Summary }>(`/learners${qs({ q: debounced, level, programId, sectionId, page, att, campusId, status: 'ACTIVE' })}`),
     placeholderData: keepPreviousData,
   })
 
   const programs = useMemo(() => (academics.data?.programs ?? []).filter((p) => !level || p.level === level), [academics.data, level])
   const sections = useMemo(() => (academics.data?.sections ?? []).filter((s) => !programId || s.programId === programId), [academics.data, programId])
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
+  const pageRows = data?.items ?? []
+  const allOnPage = pageRows.length > 0 && pageRows.every((l) => picked.has(l.id))
+  const togglePage = () => setPicked((p) => { const n = new Map(p); pageRows.forEach((l) => (allOnPage ? n.delete(l.id) : n.set(l.id, l))); return n })
+  const toggle = (l: LearnerRow) => setPicked((p) => { const n = new Map(p); if (n.has(l.id)) n.delete(l.id); else n.set(l.id, l); return n })
+  const selectAllMatching = async () => {
+    const all = await api.get<{ items: LearnerRow[] }>(`/learners${qs({ q: debounced, level, programId, sectionId, att, campusId, status: 'ACTIVE', pageSize: 5000 })}`)
+    setPicked(new Map(all.items.map((l) => [l.id, l])))
+  }
+  const exportPicked = () => downloadFile('learners-selected.csv', toCsv([['Admission No', 'First name', 'Last name', 'Programme', 'Section', 'Parent', 'Parent phone', 'Attendance %'], ...[...picked.values()].map((l) => [l.admissionNo, l.firstName, l.lastName, l.programName, l.sectionName, l.guardians[0]?.name, l.guardians[0]?.phone, l.attendancePct])]), 'text/csv')
 
   function exportCsv() {
     if (!data) return
@@ -61,10 +81,21 @@ export default function LearnersPage() {
         actions={
           <>
             <Button variant="outline" onClick={exportCsv}><Download />CSV</Button>
+            {isAdmin && <Link to="/import?type=learners"><Button variant="outline"><Upload />Import</Button></Link>}
             {isAdmin && <Button onClick={() => setParams({ new: '1' })}><Plus />{t('common.add')}</Button>}
           </>
         }
       />
+
+      {data?.summary && (() => { const s = data.summary; return (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Active learners" value={f.number(s.total)} icon={<Users />} hint={`${f.number(s.girls)} girls · ${f.number(s.boys)} boys`} />
+          <StatCard label="Average attendance" value={s.avgAttendance === null ? '—' : f.pct(s.avgAttendance)} icon={<CalendarCheck />} tone={s.avgAttendance !== null && s.avgAttendance < 85 ? 'warning' : 'success'} hint="Across the filtered learners" />
+          <StatCard label="Below 75% attendance" value={f.number(s.low)} icon={<AlertTriangle />} tone={s.low ? 'danger' : 'success'} hint={`${f.number(s.watch)} more between 75% and 85%`} onClick={() => setAtt('low')} />
+          {tenant?.country === 'IN' && s.missingId > 0
+            ? <StatCard label="Missing APAAR / ABC ID" value={f.number(s.missingId)} icon={<IdCard />} tone="warning" hint="Needed for UDISE+ and the Academic Bank of Credits" />
+            : <StatCard label="New this year" value={f.number(s.newThisYear)} icon={<UserPlus />} tone="info" hint="Enrolled since 1 April" onClick={() => setAtt('new')} />}
+        </div>) })()}
 
       <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
@@ -85,6 +116,15 @@ export default function LearnersPage() {
         </Select>
       </Card>
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {!!tenant?.campuses?.length && <Select aria-label="Campus" className="w-auto" value={campusId} onChange={(e) => setCampusId(e.target.value)}><option value="">All campuses</option>{tenant.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}
+        <Tabs value={att} onChange={setAtt} items={[
+          { value: '', label: `All${data?.summary ? ` · ${f.number(data.summary.total)}` : ''}` },
+          { value: 'low', label: `Below 75%${data?.summary ? ` · ${data.summary.low}` : ''}` },
+          { value: 'watch', label: `75–85%${data?.summary ? ` · ${data.summary.watch}` : ''}` },
+          { value: 'new', label: `New this year${data?.summary ? ` · ${data.summary.newThisYear}` : ''}` },
+        ]} />
+      </div>
       <Card>
         {isLoading ? (
           <div className="space-y-2 p-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
@@ -95,6 +135,7 @@ export default function LearnersPage() {
             <Table>
               <thead>
                 <tr>
+                  {isAdmin && <Th className="w-10"><input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={togglePage} className="size-4 cursor-pointer accent-[var(--brand)]" /></Th>}
                   <Th>{t('common.name')}</Th><Th>Admission no.</Th><Th>{t('common.programme')}</Th><Th>{t('common.section')}</Th>
                   <Th className="hidden xl:table-cell">{tenant?.country === 'IN' ? 'APAAR ID' : 'Nationality'}</Th><Th className="text-end">{t('nav.attendance')}</Th>
                 </tr>
@@ -102,9 +143,10 @@ export default function LearnersPage() {
               <tbody>
                 {data.items.map((l) => (
                   <tr key={l.id} className="cursor-pointer hover:bg-muted/60" onClick={() => navigate(`/learners/${l.id}`)}>
+                    {isAdmin && <Td className="w-10" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${l.firstName} ${l.lastName}`} checked={picked.has(l.id)} onChange={() => toggle(l)} className="size-4 cursor-pointer accent-[var(--brand)]" /></Td>}
                     <Td>
                       <Link to={`/learners/${l.id}`} className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                        <Avatar name={`${l.firstName} ${l.lastName}`} />
+                        <LearnerFace name={`${l.firstName} ${l.lastName}`} photo={l.photo} />
                         <span>
                           <span className="block font-medium">{l.firstName} {l.lastName}</span>
                           <span className="block text-xs text-muted-foreground">{t(`levels.${l.level}`)}</span>
@@ -135,6 +177,19 @@ export default function LearnersPage() {
         )}
       </Card>
 
+      {isAdmin && (
+        <BulkBar count={picked.size} total={data?.total} onSelectAll={() => void selectAllMatching()} onClear={clearPicked}>
+          <Button size="sm" variant="outline" onClick={() => setBulk('message')}><MessageSquare />Message parents</Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('move')}><ArrowRightLeft />Move section</Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('route')}><Bus />Bus route</Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('status')}><UserCog />Status</Button>
+          <Button size="sm" variant="outline" onClick={exportPicked}><Download />Export</Button>
+        </BulkBar>
+      )}
+      {bulk === 'message' && <BulkMessageDialog learnerIds={[...picked.keys()]} onClose={() => setBulk(null)} />}
+      {bulk === 'move' && <MoveDialog ids={[...picked.keys()]} onClose={() => setBulk(null)} onDone={clearPicked} />}
+      {bulk === 'route' && <RouteDialog ids={[...picked.keys()]} onClose={() => setBulk(null)} onDone={clearPicked} />}
+      {bulk === 'status' && <StatusDialog ids={[...picked.keys()]} onClose={() => setBulk(null)} onDone={clearPicked} />}
       {isAdmin && <AddLearnerDialog open={params.get('new') === '1'} onClose={() => setParams({})} />}
     </>
   )
@@ -221,6 +276,63 @@ function AddLearnerDialog({ open, onClose }: { open: boolean; onClose: () => voi
         {!adult && <p className="text-xs text-muted-foreground sm:col-span-2">Verifiable parental consent is recorded for learners under 18 (DPDP Act 2023, GDPR-K, COPPA).</p>}
         <button type="submit" hidden />
       </form>
+    </Dialog>
+  )
+}
+
+function useBulkDone(onClose: () => void, onDone: () => void) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  return { ok: (msg: string) => { toast(msg, 'success'); void qc.invalidateQueries(); onDone(); onClose() }, fail: (e: unknown) => toast(errorMessage(e), 'error') }
+}
+
+function MoveDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
+  const academics = useAcademics()
+  const [sectionId, setSectionId] = useState('')
+  const done = useBulkDone(onClose, onDone)
+  const m = useMutation({ mutationFn: () => api.post<{ moved: number; section: string }>('/bulk/learners/move', { learnerIds: ids, sectionId }), onSuccess: (r) => done.ok(`${r.moved} moved to ${r.section}`), onError: done.fail })
+  const target = academics.data?.sections.find((s) => s.id === sectionId)
+  return (
+    <Dialog open onClose={onClose} title={`Move ${ids.length} learner${ids.length === 1 ? '' : 's'}`} description="For section changes or promotion. Roll numbers are added at the end of the new section."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!sectionId} loading={m.isPending} onClick={() => m.mutate()}>Move</Button></>}>
+      <Field label="New section" hint={target ? `${target.learnerCount}/${target.capacity} places filled${target.learnerCount + ids.length > target.capacity ? ' · this will go over capacity' : ''}` : undefined}>{(id) => (
+        <Select id={id} value={sectionId} onChange={(e) => setSectionId(e.target.value)}>
+          <option value="">Choose…</option>
+          {academics.data?.programs.map((p) => <optgroup key={p.id} label={p.name}>{academics.data!.sections.filter((s) => s.programId === p.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
+        </Select>)}</Field>
+    </Dialog>
+  )
+}
+
+function RouteDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
+  const routes = useQuery({ queryKey: ['bus-routes'], queryFn: () => api.get<(BusRoute & { riderCount: number })[]>('/transport/routes') })
+  const [routeId, setRouteId] = useState('')
+  const [stop, setStop] = useState(0)
+  const done = useBulkDone(onClose, onDone)
+  const route = routes.data?.find((r) => r.id === routeId)
+  const m = useMutation({
+    mutationFn: async () => { for (const learnerId of ids) await api.put(`/transport/routes/${routeId}/riders`, { learnerId, stop }) ; return ids.length },
+    onSuccess: (n) => done.ok(`${n} assigned to ${route?.name}. Parents can now track the bus.`), onError: done.fail,
+  })
+  return (
+    <Dialog open onClose={onClose} title={`Assign ${ids.length} to a bus route`} description="A learner can be on one route only; this moves them from any other route."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!routeId} loading={m.isPending} onClick={() => m.mutate()}>Assign</Button></>}>
+      <div className="space-y-3">
+        <Field label="Route" hint={route ? `${route.riderCount}/${route.capacity} seats used${route.riderCount + ids.length > route.capacity ? ' · not enough seats' : ''}` : undefined}>{(id) => <Select id={id} value={routeId} onChange={(e) => { setRouteId(e.target.value); setStop(0) }}><option value="">Choose…</option>{routes.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select>}</Field>
+        {route && <Field label="Pick-up stop">{(id) => <Select id={id} value={stop} onChange={(e) => setStop(Number(e.target.value))}>{route.stops.slice(0, -1).map((s, i) => <option key={s.name} value={i}>{s.time} · {s.name}</option>)}</Select>}</Field>}
+      </div>
+    </Dialog>
+  )
+}
+
+function StatusDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
+  const [status, setStatus] = useState<'ACTIVE' | 'ON_LEAVE' | 'WITHDRAWN'>('ON_LEAVE')
+  const done = useBulkDone(onClose, onDone)
+  const m = useMutation({ mutationFn: () => api.post<{ updated: number }>('/bulk/learners/status', { learnerIds: ids, status }), onSuccess: (r) => done.ok(`${r.updated} updated`), onError: done.fail })
+  return (
+    <Dialog open onClose={onClose} title={`Change status of ${ids.length}`} description="Withdrawn and on-leave learners drop out of registers and class lists; their records are kept."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant={status === 'WITHDRAWN' ? 'destructive' : 'default'} loading={m.isPending} onClick={() => m.mutate()}>Apply</Button></>}>
+      <Field label="Status">{(id) => <Select id={id} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="WITHDRAWN">Withdrawn (left the school)</option></Select>}</Field>
     </Dialog>
   )
 }

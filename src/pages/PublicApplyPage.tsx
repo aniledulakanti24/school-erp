@@ -6,11 +6,12 @@ import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/queries'
 import type { LevelCode } from '@/types'
 import { Button, Card, EmptyState, Field, Input, Select, Skeleton } from '@/components/ui'
+import { SchoolMark } from '@/components/SchoolMark'
 import { LanguagePicker } from '@/components/LanguagePicker'
 import { ThemeToggle } from '@/components/AppShell'
 
 interface PublicInfo {
-  tenant: { name: string; city: string; country: string; brandColor: string; shortName: string; type: string }
+  tenant: { name: string; city: string; country: string; brandColor: string; shortName: string; type: string; logo?: string; motto?: string }
   programs: { id: string; name: string; level: LevelCode }[]
 }
 
@@ -28,8 +29,8 @@ export default function PublicApplyPage() {
     <div className="min-h-screen bg-background" style={{ ['--brand' as string]: brand }}>
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
         <div className="flex items-center gap-2">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-brand text-sm font-bold text-white">{data?.tenant.shortName.slice(0, 3) ?? '…'}</div>
-          <span className="font-semibold">{data?.tenant.name}</span>
+          <SchoolMark tenant={data?.tenant} className="size-9" />
+          <span><span className="block font-semibold">{data?.tenant.name}</span>{data?.tenant.motto && <span className="block text-xs italic text-muted-foreground">{data.tenant.motto}</span>}</span>
         </div>
         <div className="flex gap-1"><LanguagePicker compact /><ThemeToggle /></div>
       </header>

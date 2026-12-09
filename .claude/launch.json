@@ -10,7 +10,7 @@
     {
       "name": "erp-pages-preview",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "preview", "--base", "/education-management-system/", "--port", "4173", "--strictPort"],
+      "runtimeArgs": ["vite", "preview", "--base", "/school-erp/", "--port", "4173", "--strictPort"],
       "port": 4173
     }
   ]

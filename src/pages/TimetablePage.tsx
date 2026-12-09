@@ -1,48 +1,79 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, RefreshCw, Sparkles } from 'lucide-react'
+import { AlertTriangle, CalendarDays, Clock, Layers, RefreshCw, Sparkles } from 'lucide-react'
 import { api, qs } from '@/lib/api'
 import type { LearnerSummary, ScheduleProposalView, SlotRow } from '@/lib/apiTypes'
 import { errorMessage, useAcademics, useStaff } from '@/lib/queries'
 import { useFormat, useMe, useSession } from '@/lib/session'
 import { cn, isoWeekday } from '@/lib/utils'
 import type { Period } from '@/types'
-import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Tabs, useToast } from '@/components/ui'
+import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, StatCard, Tabs, useToast } from '@/components/ui'
 
 interface TimetableResponse { slots: SlotRow[]; periods: Period[]; weekDays: number[] }
 type Query = { sectionId?: string; staffId?: string }
 
 const COURSE_COLORS = [
-  'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-100', 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100',
-  'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100', 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-100',
-  'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100', 'bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-100',
-  'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-100', 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100',
+  'border-s-2 border-sky-400 bg-sky-50 text-sky-950 dark:border-sky-500 dark:bg-sky-950/40 dark:text-sky-100',
+  'border-s-2 border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-100',
+  'border-s-2 border-emerald-400 bg-emerald-50 text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-100',
+  'border-s-2 border-rose-400 bg-rose-50 text-rose-950 dark:border-rose-500 dark:bg-rose-950/40 dark:text-rose-100',
+  'border-s-2 border-violet-400 bg-violet-50 text-violet-950 dark:border-violet-500 dark:bg-violet-950/40 dark:text-violet-100',
+  'border-s-2 border-teal-400 bg-teal-50 text-teal-950 dark:border-teal-500 dark:bg-teal-950/40 dark:text-teal-100',
+  'border-s-2 border-orange-400 bg-orange-50 text-orange-950 dark:border-orange-500 dark:bg-orange-950/40 dark:text-orange-100',
+  'border-s-2 border-indigo-400 bg-indigo-50 text-indigo-950 dark:border-indigo-500 dark:bg-indigo-950/40 dark:text-indigo-100',
 ]
 const colorFor = (id: string) => COURSE_COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % COURSE_COLORS.length]
 
 export function TimetableGrid({ query, editable }: { query: Query; editable?: boolean }) {
   const f = useFormat()
+  const qc = useQueryClient()
+  const toast = useToast()
   const { data, isLoading } = useQuery({
     queryKey: ['timetable', query],
     queryFn: () => api.get<TimetableResponse>(`/timetable${qs(query)}`),
     enabled: !!(query.sectionId || query.staffId),
   })
   const [editing, setEditing] = useState<{ day: number; period: number; slot?: SlotRow } | null>(null)
+  const [drag, setDrag] = useState<SlotRow | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const canDrag = !!editable && !!query.sectionId
+  const conflicts = useQuery({ queryKey: ['timetable-conflicts', query.sectionId], queryFn: () => api.get<{ issues: { slotId: string; kind: string; message: string }[] }>(`/timetable/conflicts?sectionId=${query.sectionId}`), enabled: canDrag })
+  // the dragged teacher's whole week, to show where they are free
+  const busy = useQuery({ queryKey: ['timetable', { staffId: drag?.staffId }], queryFn: () => api.get<TimetableResponse>(`/timetable${qs({ staffId: drag!.staffId })}`), enabled: !!drag })
+  const move = useMutation({
+    mutationFn: (v: { slotId: string; day: number; period: number }) => api.post<{ swapped: boolean }>('/timetable/move', v),
+    onSuccess: (r) => { toast(r.swapped ? 'Periods swapped' : 'Period moved', 'success'); void qc.invalidateQueries({ queryKey: ['timetable'] }); void qc.invalidateQueries({ queryKey: ['timetable-conflicts'] }) },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  })
   if (!query.sectionId && !query.staffId) return <EmptyState icon={<CalendarDays />} title="Choose a section or teacher" />
   if (isLoading || !data) return <Skeleton className="h-80" />
   const today = isoWeekday(new Date())
   const bySection = !!query.sectionId
+  const issues = conflicts.data?.issues ?? []
+  const issueFor = (id?: string) => issues.filter((x) => x.slotId === id)
+  const target = (d: number, p: number) => {
+    if (!drag || (drag.day === d && drag.period === p)) return null
+    const elsewhere = busy.data?.slots.find((s) => s.day === d && s.period === p && s.sectionId !== drag.sectionId)
+    return elsewhere ? { ok: false, why: `${drag.staffName} teaches ${elsewhere.sectionName} then` } : { ok: true, why: '' }
+  }
 
   return (
     <>
+      {canDrag && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>Drag a period to another cell to move it; dropping on a filled cell swaps the two.</span>
+          {issues.length > 0 ? <span className="ms-auto flex items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 font-medium text-danger"><AlertTriangle className="size-3.5" />{issues.length} issue{issues.length === 1 ? '' : 's'}: {[...new Set(issues.map((x) => x.message))].slice(0, 2).join(' · ')}</span>
+            : conflicts.data && <span className="ms-auto rounded-full bg-success/10 px-2 py-0.5 font-medium text-success">No clashes</span>}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] border-separate border-spacing-1 text-sm">
           <thead>
             <tr>
               <th className="w-24" />
               {data.weekDays.map((d) => (
-                <th key={d} className={cn('rounded-md px-2 py-2 text-xs font-medium uppercase tracking-wide', d === today ? 'bg-brand text-brand-foreground' : 'text-muted-foreground')}>
+                <th key={d} className={cn('rounded-md px-2 py-2 text-xs font-medium', d === today ? 'text-foreground underline decoration-brand decoration-2 underline-offset-[6px]' : 'text-muted-foreground')}>
                   {f.weekday(d, 'long')}
                 </th>
               ))}
@@ -57,19 +88,28 @@ export function TimetableGrid({ query, editable }: { query: Query; editable?: bo
                 </td>
                 {data.weekDays.map((d) => {
                   const slot = data.slots.find((s) => s.day === d && s.period === p.no)
+                  const probs = issueFor(slot?.id)
+                  const tg = target(d, p.no)
+                  const key = `${d}-${p.no}`
                   const cell = slot ? (
-                    <div className={cn('h-full rounded-lg p-2 text-start', colorFor(slot.courseId))}>
+                    <div className={cn('relative h-full rounded-lg p-2 text-start', colorFor(slot.courseId), probs.length && 'ring-2 ring-danger', drag?.id === slot.id && 'opacity-40')} title={probs.map((x) => x.message).join('\n') || undefined}>
                       <p className="line-clamp-2 font-medium leading-tight">{slot.courseName}</p>
                       <p className="mt-1 truncate text-xs opacity-75">{bySection ? slot.staffName : slot.sectionName} · {slot.room}</p>
+                      {probs.length > 0 && <AlertTriangle className="absolute end-1 top-1 size-3.5 text-danger" />}
                     </div>
                   ) : (
                     <div className="flex h-full min-h-14 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">{editable ? '+' : 'Free'}</div>
                   )
                   return (
-                    <td key={d} className="h-16 align-top">
-                      {editable && bySection ? (
-                        <button className="h-full w-full cursor-pointer transition hover:opacity-80" onClick={() => setEditing({ day: d, period: p.no, slot })}>{cell}</button>
-                      ) : cell}
+                    <td key={d} className="h-16 align-top"
+                      onDragOver={canDrag && drag ? (e) => { if (tg?.ok) { e.preventDefault(); setOver(key) } } : undefined}
+                      onDragLeave={canDrag ? () => setOver((o) => (o === key ? null : o)) : undefined}
+                      onDrop={canDrag ? (e) => { e.preventDefault(); if (drag && tg?.ok) move.mutate({ slotId: drag.id, day: d, period: p.no }); setDrag(null); setOver(null) } : undefined}>
+                      <div className={cn('h-full rounded-lg transition', tg && (tg.ok ? 'outline-2 outline-dashed outline-success/60' : 'bg-danger/10 outline-2 outline-dashed outline-danger/50'), over === key && 'outline-solid outline-success bg-success/10')} title={tg && !tg.ok ? tg.why : undefined}>
+                        {editable && bySection ? (
+                          <button className="h-full w-full cursor-pointer transition hover:opacity-80" draggable={!!slot} onDragStart={slot ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', slot.id); setDrag(slot) } : undefined} onDragEnd={() => { setDrag(null); setOver(null) }} onClick={() => setEditing({ day: d, period: p.no, slot })}>{cell}</button>
+                        ) : cell}
+                      </div>
                     </td>
                   )
                 })}
@@ -172,6 +212,13 @@ export default function TimetablePage() {
           </Button>
         )}
       />
+      {isAdmin && staff.data && academics.data && (() => { const teach = staff.data.filter((x) => x.weeklyLoad > 0); const periods = teach.reduce((a, x) => a + x.weeklyLoad, 0); const over = staff.data.filter((x) => x.weeklyLoad >= 36); const top = [...teach].sort((a, b) => b.weeklyLoad - a.weeklyLoad)[0]; return (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Sections" value={academics.data.sections.length} icon={<Layers />} hint={`${academics.data.programs.length} programmes`} />
+          <StatCard label="Periods scheduled" value={periods} icon={<CalendarDays />} tone="info" hint="each week, all classes" />
+          <StatCard label="Average teacher load" value={teach.length ? Math.round(periods / teach.length) : 0} icon={<Clock />} hint={top ? `highest: ${top.name} · ${top.weeklyLoad}` : ''} />
+          <StatCard label="Teachers at full load" value={over.length} icon={<AlertTriangle />} tone={over.length > staff.data.length / 4 ? 'warning' : 'success'} hint="36 periods a week, tap to view one" onClick={over[0] ? () => { setMode('teacher'); setStaffId(over[0].id) } : undefined} />
+        </div>) })()}
       {isAdmin && (
         <Card className="mb-4 flex flex-wrap items-center gap-3 p-4">
           <Tabs value={mode} onChange={setMode} items={[{ value: 'section', label: t('common.section') }, { value: 'teacher', label: 'Teacher' }]} />

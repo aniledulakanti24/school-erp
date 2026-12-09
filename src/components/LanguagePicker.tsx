@@ -5,6 +5,7 @@ import { allLanguages } from '@/i18n/languages'
 import { setLanguage } from '@/i18n'
 import { Badge, Button, Dialog, Input } from './ui'
 import { cn } from '@/lib/utils'
+import { MACHINE_KEY, machineAvailable } from './PageTranslator'
 
 export function LanguagePicker({ compact }: { compact?: boolean }) {
   const { t, i18n } = useTranslation()
@@ -21,6 +22,13 @@ export function LanguagePicker({ compact }: { compact?: boolean }) {
         {!compact && <span className="max-w-28 truncate">{current?.native ?? i18n.language}</span>}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} title={t('common.language')} description={`${langs.length} languages · bundled UI translations marked “Full”; others use English until a translation pack is installed.`} wide>
+        {!i18n.language.startsWith('en') && (
+          <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" disabled={!machineAvailable()} defaultChecked={(() => { try { return localStorage.getItem(MACHINE_KEY) === '1' } catch { return false } })()}
+              onChange={(e) => { try { localStorage.setItem(MACHINE_KEY, e.target.checked ? '1' : '0') } catch { /* private mode */ } window.location.reload() }} />
+            <span><span className="block font-medium">Translate everything on this device</span><span className="text-xs text-muted-foreground">{machineAvailable() ? 'Pages without a full translation are translated by your browser, on this device — nothing is sent anywhere. Names and numbers may occasionally be translated too.' : 'Needs a browser with built-in translation (Chrome 138 or later). Common buttons and headings are translated either way.'}</span></span>
+          </label>
+        )}
         <div className="relative mb-4">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input autoFocus className="ps-9" placeholder={`${t('common.search')}…`} value={q} onChange={(e) => setQ(e.target.value)} />

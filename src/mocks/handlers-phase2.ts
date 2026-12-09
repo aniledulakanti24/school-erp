@@ -3,6 +3,7 @@ import { http } from 'msw'
 import { getDb, persist } from './db'
 import type { Db } from './seed'
 import { examinableCourses } from './seed-phase2'
+import { emitWebhook } from './webhooks'
 import { ApiError, attendanceStats, audit, auth, byTenant, canSeeLearner, handle, pct, requireRole, visibleLearnerIds } from './handlers'
 import { gpaInfo, gradeFor, passMark } from '@/lib/frameworks'
 import type {
@@ -113,7 +114,7 @@ export function reportCard(db: Db, user: User, tenant: Tenant, learner: Learner)
   }
 }
 
-function sectionsTaughtBy(db: Db, staffId?: string) {
+export function sectionsTaughtBy(db: Db, staffId?: string) {
   const set = new Set<string>()
   if (!staffId) return set
   db.slots.filter((s) => s.staffId === staffId).forEach((s) => set.add(`${s.sectionId}|${s.courseId}`))
@@ -144,7 +145,7 @@ function learnerSectionsOf(db: Db, user: User): Set<string> {
   return new Set()
 }
 
-function canSeeAnnouncement(db: Db, user: User, a: Announcement) {
+export function canSeeAnnouncement(db: Db, user: User, a: Announcement) {
   if (a.tenantId !== user.tenantId) return false
   if (user.role === 'INST_ADMIN' || a.authorId === user.id) return true
   if (!a.audienceRoles.includes(user.role)) return false
@@ -162,7 +163,7 @@ function allowedContacts(db: Db, user: User) {
 
 // ---------------- library helpers ----------------
 const fineRate = (t: Tenant) => (t.country === 'IN' ? 2 : 1)
-function loanView(db: Db, tenant: Tenant, l: Loan) {
+export function loanView(db: Db, tenant: Tenant, l: Loan) {
   const book = db.books.find((b) => b.id === l.bookId)
   const end = l.returnedOn ?? today()
   const overdueDays = Math.max(0, daysBetween(l.dueOn, end))
@@ -255,7 +256,7 @@ export const phase2Handlers = [
     const t = db.tenants.find((x) => x.subdomain === params.subdomain)
     if (!t) throw new ApiError(404, 'Institution not found')
     return {
-      tenant: { name: t.name, city: t.city, country: t.country, brandColor: t.brandColor, shortName: t.shortName, type: t.type, framework: t.framework },
+      tenant: { name: t.name, city: t.city, country: t.country, brandColor: t.brandColor, shortName: t.shortName, logo: t.logo, motto: t.motto, type: t.type, framework: t.framework },
       programs: byTenant(db.programs, t.id).filter((p) => p.level !== 'PHD' || t.type === 'UNIVERSITY').map((p) => ({ id: p.id, name: p.name, level: p.level })),
     }
   })),
@@ -339,6 +340,9 @@ export const phase2Handlers = [
     if (user.role === 'FACULTY' && !sectionsTaughtBy(db, user.personId).has(`${b.sectionId}|${b.courseId}`)) throw new ApiError(403, 'You do not teach this course in this section')
     for (const v of Object.values(b.marks)) if (v !== null && (v < 0 || v > a.maxMarks || Number.isNaN(v))) throw new ApiError(400, `Marks must be between 0 and ${a.maxMarks}`)
     const id = `${a.id}|${b.sectionId}|${b.courseId}`
+    const queuedAt = request.headers.get('X-Queued-At')
+    const current = db.marks.find((m) => m.id === id)
+    if (queuedAt && current && current.updatedAt > queuedAt && current.enteredBy !== (user.personId ?? user.id)) throw new ApiError(409, 'Conflict: another teacher saved these marks after your offline change — theirs was kept')
     db.marks = db.marks.filter((m) => m.id !== id)
     db.marks.push({ id, tenantId: user.tenantId, assessmentId: a.id, sectionId: b.sectionId, courseId: b.courseId, marks: b.marks, enteredBy: user.personId ?? user.id, updatedAt: new Date().toISOString() })
     audit(db, user, `Entered ${a.name} marks for ${sectionName(db, b.sectionId)} · ${db.courses.find((c) => c.id === b.courseId)?.name}`, 'Exam')
@@ -456,6 +460,7 @@ export const phase2Handlers = [
     }
     inv.payments.push(payment)
     audit(db, user, `Payment of ${amount} received on ${inv.number} via ${b.method}`, 'Fees')
+    await emitWebhook(db, inv.tenantId, 'payment.received', { invoice: inv.number, amount, method: b.method, reference: payment.reference })
     persist()
     return { payment, invoice: invoiceView(db, inv) }
   })),

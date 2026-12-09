@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, BrainCircuit, ClipboardList, PencilLine, PlayCircle, Video } from 'lucide-react'
+import { PlayCircle, Video } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { LmsSummary } from '@/lib/apiTypes'
 import { useFormat } from '@/lib/session'
-import { Button, Card, Progress, StatCard } from '@/components/ui'
+import { Button, Card, FactGrid, Progress } from '@/components/ui'
 
 const useLms = () => useQuery({ queryKey: ['lms-summary'], queryFn: () => api.get<LmsSummary>('/lms/summary') })
 
@@ -13,14 +13,15 @@ export function TeacherLms({ showRisk }: { showRisk?: boolean }) {
   const f = useFormat()
   if (!data || data.kind !== 'teacher') return null
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Link to="/learn"><StatCard label="Submissions to grade" value={data.toGrade} icon={<PencilLine />} tone="warning" hint="AI grading assistant drafts scores" /></Link>
-      <Link to="/learn"><StatCard label="Coursework submitted" value={data.submissionRate === null ? '—' : `${data.submissionRate}%`} icon={<ClipboardList />} tone="info" hint={`${data.lessons} lessons published`} /></Link>
-      <Link to="/learn"><StatCard label="Quiz average" value={data.quizAvg === null ? '—' : `${data.quizAvg}%`} icon={<BookOpen />} tone="success" hint={data.nextLive ? `Next live: ${f.date(data.nextLive.startsAt, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'No live class scheduled'} /></Link>
-      {showRisk
-        ? <Link to="/insights"><StatCard label="AI early-warning" value={`${data.highRisk} high`} icon={<BrainCircuit />} tone="danger" hint={`${data.mediumRisk} medium · explainable model`} /></Link>
-        : <Link to="/insights"><StatCard label="AI insights" value="Open" icon={<BrainCircuit />} tone="danger" hint="Learners in your classes who may need support" /></Link>}
-    </div>
+    <section aria-label="Teaching and learning" className="mb-6">
+      <h2 className="mb-2 text-sm font-semibold">Teaching &amp; learning</h2>
+      <FactGrid items={[
+        { label: 'Submissions to grade', value: data.toGrade, hint: 'AI drafts the scores', to: '/learn' },
+        { label: 'Coursework submitted', value: data.submissionRate === null ? '—' : data.submissionRate + '%', hint: data.lessons + ' lessons published', to: '/learn' },
+        { label: 'Quiz average', value: data.quizAvg === null ? '—' : data.quizAvg + '%', hint: data.nextLive ? 'Next live: ' + f.date(data.nextLive.startsAt, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'No live class scheduled', to: '/learn' },
+        showRisk ? { label: 'At-risk learners', value: data.highRisk + ' high', hint: data.mediumRisk + ' medium risk', to: '/insights' } : { label: 'At-risk learners', value: 'View', hint: 'In your classes', to: '/insights' },
+      ]} />
+    </section>
   )
 }
 
@@ -52,8 +53,8 @@ export function LearnerLms({ kid }: { kid?: boolean }) {
             <span className="text-xs tabular-nums text-muted-foreground">{c.completed}/{c.lessons} lessons</span>
           </div>
           {c.nextLesson && (
-            <Link to={`/learn/${c.nextLesson.sectionId}/${c.nextLesson.courseId}?lesson=${c.nextLesson.id}`}>
-              <Button variant="soft" size="sm"><PlayCircle />{c.nextLesson.courseName}: {c.nextLesson.title}</Button>
+            <Link to={`/learn/${c.nextLesson.sectionId}/${c.nextLesson.courseId}?lesson=${c.nextLesson.id}`} className="block max-w-full">
+              <Button variant="soft" size="sm" className="max-w-full"><PlayCircle /><span className="truncate">{c.nextLesson.courseName}: {c.nextLesson.title}</span></Button>
             </Link>
           )}
           {c.nextLive && <p className="flex items-center gap-1.5 text-xs text-info"><Video className="size-3.5" />Live class {f.date(c.nextLive.startsAt, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} — {c.nextLive.title}</p>}

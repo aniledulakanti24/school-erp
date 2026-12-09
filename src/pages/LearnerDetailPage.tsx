@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRightLeft, Award, Droplet, FlaskConical, IdCard, Mail, MapPin, Phone, UserMinus } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Award, Droplet, FlaskConical, IdCard, Mail, MapPin, Phone, Sprout, UserMinus } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { LearnerSummary } from '@/lib/apiTypes'
 import { STAGE_LABEL } from '@/lib/apiTypes'
@@ -10,9 +10,11 @@ import { errorMessage, useAcademics } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Progress, Select, Skeleton, Tabs, useToast } from '@/components/ui'
+import { LearnerFace } from '@/components/ChildSwitcher'
 import { AttendanceRing, AttendanceStrip, STATUS_KEY } from '@/components/learner-widgets'
 import { TimetableGrid } from './TimetablePage'
 import { ReportCardView } from '@/components/ReportCardView'
+import { ConductTab, DocumentsTab, FeesTab, HealthTab, MessagesTab, TimelineTab } from './learner/Profile360'
 
 export default function LearnerDetailPage() {
   const { id } = useParams()
@@ -27,7 +29,7 @@ export default function LearnerDetailPage() {
   )
 }
 
-type TabKey = 'overview' | 'attendance' | 'timetable' | 'results' | 'research'
+type TabKey = 'overview' | 'attendance' | 'timetable' | 'results' | 'research' | 'fees' | 'health' | 'conduct' | 'documents' | 'messages' | 'timeline'
 
 export function LearnerProfile({ s }: { s: LearnerSummary }) {
   const { t } = useTranslation()
@@ -57,13 +59,19 @@ export function LearnerProfile({ s }: { s: LearnerSummary }) {
     { value: 'timetable', label: t('nav.timetable') },
     ...(l.level !== 'PHD' && l.level !== 'PRE_PRIMARY' ? [{ value: 'results' as const, label: t('nav.results') }] : []),
     ...(s.research ? [{ value: 'research' as const, label: t('nav.research') }] : []),
+    { value: 'fees', label: 'Fees' },
+    ...(user.role !== 'STUDENT' ? [{ value: 'health' as const, label: 'Health' }] : []),
+    ...(user.role !== 'STUDENT' ? [{ value: 'conduct' as const, label: 'Conduct' }] : []),
+    { value: 'documents', label: 'Documents' },
+    ...(user.role === 'INST_ADMIN' || user.role === 'FACULTY' ? [{ value: 'messages' as const, label: 'Messages' }] : []),
+    { value: 'timeline', label: 'Timeline' },
   ]
 
   return (
     <>
       <Card className="mb-4 p-5">
         <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={`${l.firstName} ${l.lastName}`} className="size-16 text-lg" />
+          <LearnerFace name={`${l.firstName} ${l.lastName}`} photo={l.photo} className="size-16" />
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold">{l.firstName} {l.lastName}</h1>
             <p className="text-muted-foreground">{l.programName} · {l.sectionName} · Roll {l.rollNo}</p>
@@ -74,6 +82,7 @@ export function LearnerProfile({ s }: { s: LearnerSummary }) {
               <Badge variant={l.status === 'ACTIVE' ? 'success' : 'danger'}>{l.status}</Badge>
             </div>
           </div>
+          <Link to={`/growth/${l.id}`}><Button variant="outline"><Sprout />Growth</Button></Link>
           {isAdmin && l.status === 'ACTIVE' && (
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setTransfer(true)}><ArrowRightLeft />Transfer / promote</Button>
@@ -132,6 +141,10 @@ export function LearnerProfile({ s }: { s: LearnerSummary }) {
                 </CardContent>
               </Card>
             )}
+            <Card>
+              <CardHeader><CardTitle>Recent activity</CardTitle><button onClick={() => setTab('timeline')} className="text-xs font-medium text-brand hover:underline">Full timeline</button></CardHeader>
+              <CardContent><TimelineTab id={l.id} limit={6} /></CardContent>
+            </Card>
           </div>
         </div>
       )}
@@ -162,6 +175,12 @@ export function LearnerProfile({ s }: { s: LearnerSummary }) {
         </Card>
       )}
 
+      {tab === 'fees' && <FeesTab id={l.id} />}
+      {tab === 'health' && <HealthTab id={l.id} />}
+      {tab === 'conduct' && <ConductTab id={l.id} />}
+      {tab === 'documents' && <DocumentsTab id={l.id} />}
+      {tab === 'messages' && <MessagesTab id={l.id} />}
+      {tab === 'timeline' && <TimelineTab id={l.id} />}
       {tab === 'timetable' && <Card className="p-4"><TimetableGrid query={{ sectionId: l.sectionId }} /></Card>}
 
       {tab === 'results' && <ReportCardView learnerId={l.id} />}
@@ -170,7 +189,7 @@ export function LearnerProfile({ s }: { s: LearnerSummary }) {
         <Card>
           <CardHeader>
             <div>
-              <CardTitle className="flex items-center gap-2"><FlaskConical className="size-5 text-brand" />{s.research.topic}</CardTitle>
+              <CardTitle className="flex items-center gap-2"><FlaskConical className="size-4 text-muted-foreground" />{s.research.topic}</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">{s.research.area} · registered {f.date(s.research.registeredOn)} · {s.research.publications} publications</p>
             </div>
             <Badge variant="info">{STAGE_LABEL[s.research.stage]}</Badge>

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Plus, Target } from 'lucide-react'
+import { AlertTriangle, BookOpen, GraduationCap, Plus, Target, UserX, Users } from 'lucide-react'
 import { api } from '@/lib/api'
 import { errorMessage, useAcademics, useStaff } from '@/lib/queries'
 import { FRAMEWORKS, LEVEL_ORDER } from '@/lib/frameworks'
 import { useFormat, useMe } from '@/lib/session'
 import type { Course, LevelCode, Program } from '@/types'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, Progress, Select, Skeleton, Table, Tabs, Td, Th, useToast } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, Progress, Select, Skeleton, StatCard, Table, Tabs, Td, Th, useToast } from '@/components/ui'
 
 type Tab = 'programs' | 'courses' | 'sections' | 'calendar'
 
@@ -38,6 +38,13 @@ export default function AcademicsPage() {
           </Button>
         )}
       />
+      {(() => { const seats = data.sections.reduce((a, x) => a + x.capacity, 0); const filled = data.sections.reduce((a, x) => a + x.learnerCount, 0); const full = data.sections.filter((x) => x.learnerCount >= x.capacity).length; const noCt = data.sections.filter((x) => !x.classTeacherId).length; return (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Programmes" value={data.programs.length} icon={<GraduationCap />} hint={`${data.courses.length} courses`} />
+          <StatCard label="Seats filled" value={seats ? `${Math.round((filled / seats) * 100)}%` : '—'} icon={<Users />} tone="info" hint={`${filled} of ${seats} across ${data.sections.length} sections`} />
+          <StatCard label="Full sections" value={full} icon={<AlertTriangle />} tone={full ? 'warning' : 'success'} hint="at or over capacity" onClick={() => setTab('sections')} />
+          <StatCard label="No class teacher" value={noCt} icon={<UserX />} tone={noCt ? 'danger' : 'success'} hint="sections without a class teacher" onClick={() => setTab('sections')} />
+        </div>) })()}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={tab} onChange={setTab} items={[
           { value: 'programs', label: `Programmes (${data.programs.length})` },

@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookMarked, CheckCircle2, Circle, FlaskConical, ShieldCheck } from 'lucide-react'
+import { BookMarked, CheckCircle2, Circle, FlaskConical } from 'lucide-react'
+import { PhdLifecycle } from '@/components/PhdLifecycle'
 import { api } from '@/lib/api'
 import { STAGE_LABEL, type ScholarRow } from '@/lib/apiTypes'
 import { errorMessage } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import type { ResearchStage } from '@/types'
-import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, PageHeader, Progress, Skeleton, useToast } from '@/components/ui'
+import { Avatar, Badge, Button, Card, Dialog, EmptyState, PageHeader, Progress, Skeleton, useToast } from '@/components/ui'
 
 const STAGES: ResearchStage[] = ['COURSEWORK', 'SYNOPSIS', 'DATA_COLLECTION', 'WRITING', 'PRE_SUBMISSION', 'UNDER_REVIEW', 'VIVA', 'AWARDED']
 
@@ -51,7 +52,7 @@ export default function ResearchPage() {
               const done = r.milestones.filter((m) => m.done).length
               return (
                 <button key={r.learnerId} className="cursor-pointer text-start" onClick={() => setOpenId(r.learnerId)}>
-                  <Card className="h-full p-4 transition hover:shadow-md">
+                  <Card className="h-full p-4 transition-colors hover:border-border-strong">
                     <div className="flex items-start gap-3">
                       <Avatar name={r.scholarName} />
                       <div className="min-w-0 flex-1">
@@ -74,12 +75,6 @@ export default function ResearchPage() {
               )
             })}
           </div>
-          <Card className="mt-4">
-            <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-muted-foreground" />Coming in Phase 3</CardTitle></CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              RAC/DRC committee meetings, six-monthly progress reports, plagiarism checks (iThenticate / Shodhganga), examiner allocation, viva scheduling, ORCID / Scopus publication sync, grants & lab booking.
-            </CardContent>
-          </Card>
         </>
       )}
       {open && <ScholarDialog r={open} onClose={() => setOpenId(null)} />}
@@ -118,6 +113,7 @@ function ScholarDialog({ r, onClose }: { r: ScholarRow; onClose: () => void }) {
           </li>
         ))}
       </ol>
+      <PhdLifecycle learnerId={r.learnerId} />
     </Dialog>
   )
 }

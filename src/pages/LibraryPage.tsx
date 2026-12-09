@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, BookPlus, BookUp, Library, RotateCcw, Search, TriangleAlert } from 'lucide-react'
+import { BookOpen, BookPlus, FileUp, BookUp, Library, RotateCcw, Search, TriangleAlert } from 'lucide-react'
 import { api, qs } from '@/lib/api'
 import type { BookRow, LearnerRow, LoanRow } from '@/lib/apiTypes'
 import { errorMessage } from '@/lib/queries'
 import { useFormat, useMe } from '@/lib/session'
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, StatCard, Table, Tabs, Td, Th, useToast } from '@/components/ui'
+import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, SectionHeading, Select, Skeleton, StatCard, Table, Tabs, Td, Th, useToast } from '@/components/ui'
 
 type Tab = 'catalogue' | 'issued' | 'overdue' | 'history'
 
@@ -52,7 +53,7 @@ function LibraryDesk() {
 
   return (
     <>
-      <PageHeader title="Library" description="Catalogue, circulation and fines" actions={<Button onClick={() => setAdding(true)}><BookPlus />Add title</Button>} />
+      <PageHeader title="Library" description="Catalogue, circulation and fines" actions={<><Link to="/library/import"><Button variant="outline"><FileUp />MARC import</Button></Link><Button onClick={() => setAdding(true)}><BookPlus />Add title</Button></>} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Titles" value={allBooks.data?.length ?? '—'} icon={<Library />} />
         <StatCard label="Copies" value={copies} icon={<BookOpen />} tone="info" />
@@ -204,7 +205,7 @@ function MyLibrary() {
   return (
     <>
       <PageHeader title="Library" description="Books you have borrowed and the catalogue" />
-      <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">On loan</h2>
+      <SectionHeading>On loan</SectionHeading>
       {loans.isLoading ? <Skeleton className="h-24" /> : !loans.data?.length ? <Card className="mb-6"><EmptyState icon={<BookOpen />} title="No books on loan" /></Card> : (
         <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {loans.data.map((l) => (
@@ -216,7 +217,7 @@ function MyLibrary() {
           ))}
         </div>
       )}
-      <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">Catalogue</h2>
+      <SectionHeading>Catalogue</SectionHeading>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input className="ps-9" placeholder="Search title or author…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('common.search')} />

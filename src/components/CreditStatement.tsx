@@ -17,7 +17,7 @@ export function CreditStatementView({ learnerId }: { learnerId?: string }) {
     <Card>
       <CardHeader>
         <div>
-          <CardTitle className="flex items-center gap-2"><Landmark className="size-5 text-brand" />{abc ? 'Academic Bank of Credits' : 'ECTS credit record'}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Landmark className="size-4 text-muted-foreground" />{abc ? 'Academic Bank of Credits' : 'ECTS credit record'}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             {data.learner.name}
             {abc && (data.learner.abcId ? <> · ABC ID <span className="font-mono">{data.learner.abcId}</span></> : ' · no ABC ID linked')}

@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils'
 import { EmptyState } from './ui'
 
 export const STATUS_STYLE: Record<AttendanceStatus, string> = {
-  P: 'bg-success text-white',
-  A: 'bg-danger text-white',
-  L: 'bg-warning text-white',
-  E: 'bg-info text-white',
+  P: 'bg-success/12 text-success ring-1 ring-inset ring-success/25',
+  A: 'bg-danger/12 text-danger ring-1 ring-inset ring-danger/25',
+  L: 'bg-warning/12 text-warning ring-1 ring-inset ring-warning/25',
+  E: 'bg-info/12 text-info ring-1 ring-inset ring-info/25',
 }
 export const STATUS_KEY: Record<AttendanceStatus, string> = { P: 'common.present', A: 'common.absent', L: 'common.late', E: 'common.excused' }
 
@@ -31,7 +31,7 @@ export function AttendanceRing({ pct, size = 120 }: { pct: number | null; size?:
   )
 }
 
-export function AttendanceStrip({ recent }: { recent: { date: string; status: AttendanceStatus }[] }) {
+export function AttendanceStrip({ recent, compact }: { recent: { date: string; status: AttendanceStatus }[]; compact?: boolean }) {
   const { t } = useTranslation()
   const f = useFormat()
   return (
@@ -41,17 +41,17 @@ export function AttendanceStrip({ recent }: { recent: { date: string; status: At
           <span
             key={r.date}
             title={`${f.date(r.date)} — ${t(STATUS_KEY[r.status])}`}
-            className={cn('flex size-7 items-center justify-center rounded-md text-[10px] font-semibold', STATUS_STYLE[r.status])}
+            className={cn('flex items-center justify-center rounded text-[10px] font-semibold', compact ? 'size-5' : 'size-7', STATUS_STYLE[r.status])}
           >
             {new Date(r.date + 'T12:00:00').getDate()}
           </span>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
+      {!compact && <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
         {(['P', 'A', 'L', 'E'] as AttendanceStatus[]).map((s) => (
           <span key={s} className="flex items-center gap-1.5"><span className={cn('size-2.5 rounded-sm', STATUS_STYLE[s])} />{t(STATUS_KEY[s])}</span>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -64,23 +64,23 @@ export function TodayClasses({ classes, show = 'course' }: { classes: SlotRow[];
   const now = new Date()
   const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   return (
-    <ol className="space-y-2">
+    <ol className="-my-1 divide-y divide-border">
       {classes.map((c) => {
         const p = periods.find((x) => x.no === c.period)
         const live = p && p.start <= hhmm && hhmm < p.end
         return (
-          <li key={c.id} className={cn('flex items-center gap-3 rounded-lg border border-border p-3', live && 'border-brand bg-brand-soft')}>
-            <div className="w-14 shrink-0 text-center">
-              <p className="text-xs text-muted-foreground">P{c.period}</p>
-              <p className="text-sm font-medium tabular-nums">{p?.start ?? ''}</p>
+          <li key={c.id} className={cn('-mx-2 flex items-center gap-3 rounded-md px-2 py-2', live && 'bg-brand-soft')}>
+            <div className="w-12 shrink-0">
+              <p className="text-[13px] font-medium tabular-nums">{p?.start ?? ''}</p>
+              <p className="text-[11px] text-muted-foreground">P{c.period}</p>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{c.courseName}</p>
+              <p className="truncate text-[13px] font-medium">{c.courseName}</p>
               <p className="truncate text-xs text-muted-foreground">
                 {show === 'section' ? c.sectionName : c.staffName} · <MapPin className="inline size-3" /> {c.room}
               </p>
             </div>
-            {live && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-white">Now</span>}
+            {live && <span className="rounded-md bg-brand px-1.5 py-px text-[11px] font-medium text-white">Now</span>}
           </li>
         )
       })}

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { forgetUser } from './offline'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, getSessionUserId, setSessionUserId } from './api'
@@ -8,6 +9,10 @@ interface Me {
   user: User
   tenant: Tenant | null
   periods: Period[]
+  /** office staff only: the custom role limiting what they can see and change */
+  role?: { id: string; name: string; perms: Partial<Record<string, 'none' | 'view' | 'manage'>> } | null
+  /** HR and above, or someone the school shared the staff list with */
+  staffDirectory?: boolean
 }
 
 interface SessionValue {
@@ -38,10 +43,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [isError])
 
-  // Apply tenant branding.
+  // One fixed lavender theme for every school; the logo and motto still personalise it.
   useEffect(() => {
-    const color = data?.tenant?.brandColor ?? '#0d9488'
-    document.documentElement.style.setProperty('--brand', color)
+    document.documentElement.style.removeProperty('--brand')
+    delete document.documentElement.dataset.sidebar
     document.title = data?.tenant ? `${data.tenant.name} · UnifiedTree` : 'UnifiedTree Education ERP'
   }, [data?.tenant])
 
@@ -55,10 +60,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setUid(userId)
     },
     signOut: () => {
+      forgetUser(getSessionUserId())
       setSessionUserId(null)
       setUid(null)
       qc.clear()
       document.documentElement.style.removeProperty('--brand')
+      delete document.documentElement.dataset.sidebar
     },
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

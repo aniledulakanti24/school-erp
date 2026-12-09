@@ -179,6 +179,7 @@ export interface QuizDetail {
   mine?: QuizAttempt | null
   attempts?: (QuizAttempt & { learnerName: string })[]
   perQuestion?: { id: string; correctPct: number | null }[]
+  accommodation?: string | null
 }
 
 export interface RiskRow {
@@ -244,3 +245,15 @@ export interface CreditOverview {
   scheme: 'ABC' | 'ECTS'
   sections: { sectionId: string; sectionName: string; programName: string; learners: number; linked: number; credits: number; lastDeposit: string | null; canPush: boolean; pushBlockedReason: string | null }[]
 }
+
+// ---------------- ID cards ----------------
+import type { CardBatch, IdCard, PrintOrder } from '@/types'
+import type { CardData } from '@/components/IdCardView'
+
+export type CardRow = IdCard & CardData & { holder: CardData['holder'] & { dob?: string; sectionId?: string; level?: string } }
+export type { CardBatch }
+export type OrderRow = PrintOrder & { tenantName: string }
+export interface CardSectionInfo { id: string; name: string; termLabel: string; learners: number; withCard: number; withPhoto: number }
+export interface RosterRow { admissionNo: string; firstName: string; lastName: string; section: string; dob: string; gender: string; bloodGroup: string; guardianName: string; guardianPhone: string; address: string; apaarId: string; photo: string; learnerId: string; hasCard: boolean; hasPhoto: boolean }
+export interface RowResult { index: number; admissionNo: string; name: string; action: 'UPDATE' | 'CREATE' | 'ERROR'; learnerId?: string; sectionName?: string; errors: string[]; warnings: string[]; changes: string[]; photo: boolean }
+export interface Quote { currency: string; unit: number; lines: { label: string; amount: number }[]; total: number; leadDays: number }
