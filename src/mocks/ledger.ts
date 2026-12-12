@@ -3,6 +3,7 @@
 import type { Db } from './seed'
 import { invoiceView } from './handlers-phase2'
 import type { Journal, LedgerAccount } from '@/types'
+import { EXPENSE_CATS, type Expense } from '@/lib/expenseTypes'
 
 export const CHART: LedgerAccount[] = [
   { code: '1000', name: 'Bank — current account', type: 'ASSET' }, { code: '1010', name: 'Cash in hand', type: 'ASSET' },
@@ -56,6 +57,10 @@ export function journalsFor(db: Db, tenantId: string): Journal[] {
     const amt = r2(Math.abs(m.qty) * m.rate)
     const item = db.stockItems.find((i) => i.id === m.itemId)?.name ?? 'item'
     out.push({ id: `j-iss-${m.id}`, tenantId, date: m.date, narration: `Store issue: ${Math.abs(m.qty)} × ${item} to ${m.department}`, source: 'ISSUE', ref: m.ref, lines: [{ account: '5100', debit: amt, credit: 0 }, { account: '1200', debit: 0, credit: amt }] })
+  }
+  // approved day-to-day expenses (Expenditure module): expense account debited, cash or bank credited
+  for (const x of ((db as Db & { expenses?: Expense[] }).expenses ?? []).filter((e) => e.tenantId === tenantId && e.status === 'APPROVED')) {
+    out.push({ id: `j-exp-${x.id}`, tenantId, date: x.date, narration: `${EXPENSE_CATS[x.category].label} · ${x.payee}`, source: 'EXPENSE', ref: x.number, lines: [{ account: EXPENSE_CATS[x.category].account, debit: r2(x.amount), credit: 0 }, { account: x.mode === 'CASH' ? '1010' : '1000', debit: 0, credit: r2(x.amount) }] })
   }
   out.push(...db.journals.filter((j) => j.tenantId === tenantId))
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))

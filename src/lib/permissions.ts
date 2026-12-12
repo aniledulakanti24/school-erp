@@ -9,7 +9,7 @@ export const MODULES: { id: ModuleId; label: string; hint: string; prefixes: str
   { id: 'attendance', label: 'Attendance', hint: 'Registers, gate scans, absence notes', prefixes: ['/attendance', '/rfid', '/absence-notes'] },
   { id: 'academics', label: 'Academics & timetable', hint: 'Programmes, timetable, cover, lessons, homework', prefixes: ['/academics', '/timetable', '/substitutions', '/lesson-plans', '/syllabus', '/learn', '/lms', '/diary', '/electives', '/calendar-admin'] },
   { id: 'exams', label: 'Exams & growth', hint: 'Marks, report cards, topic maps, practice, goals', prefixes: ['/exams', '/results', '/mastery', '/mastery-class', '/practice', '/goals', '/digest', '/question-bank', '/papers', '/omr', '/seating', '/osm', '/topics'] },
-  { id: 'fees', label: 'Fees & accounts', hint: 'Invoices, fee counter, day book, accounting, store', prefixes: ['/fees', '/accounts', '/accounting', '/bank', '/store', '/shop', '/vendors', '/purchase', '/assets'] },
+  { id: 'fees', label: 'Fees & accounts', hint: 'Invoices, fee counter, day book, accounting, store', prefixes: ['/fees', '/expenses', '/accounts', '/accounting', '/bank', '/store', '/shop', '/vendors', '/purchase', '/assets'] },
   { id: 'communication', label: 'Communication', hint: 'Notices, bulk messages, delivery log', prefixes: ['/announcements', '/bulk/message', '/deliveries'] },
   { id: 'transport', label: 'Transport', hint: 'Bus routes and riders', prefixes: ['/transport'] },
   { id: 'library', label: 'Library', hint: 'Catalogue, issue and return', prefixes: ['/library'] },

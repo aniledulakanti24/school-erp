@@ -46,9 +46,9 @@ export default function AdminDashboardView({ d }: { d: AdminDashboard }) {
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={DEFAULTS}
         toolbar={<>
           <PeriodPicker days={days} onChange={setDays} />
-          {can(perms, '/admissions', true) && <Link to="/admissions?new=1"><Button variant="outline"><UserPlus />New enquiry</Button></Link>}
+          {can(perms, '/admissions', true) && <Link to="/admissions?new=1" className="hidden sm:block"><Button variant="outline"><UserPlus />New enquiry</Button></Link>}
           {can(perms, '/attendance', true) && <Link to="/attendance"><Button variant="outline"><ClipboardCheck />{t('att.mark')}</Button></Link>}
-          <Button variant="outline" onClick={() => window.print()}><Printer />Print or PDF</Button>
+          <Button variant="outline" className="hidden sm:inline-flex" onClick={() => window.print()}><Printer />Print or PDF</Button>
         </>} />
       </HomeLayout>
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -6,8 +7,8 @@ import {
   Award, BadgeCheck, Banknote, BedDouble, BookOpen, BrainCircuit, Briefcase, Building2, Bus, CalendarDays, CalendarPlus,
   Check, ChevronRight, ChevronsUpDown, ClipboardCheck, FileBarChart2, FileSpreadsheet, FlaskConical, Globe2, GraduationCap,
   Zap, HeartHandshake, HelpCircle, IdCard, Layers, LayoutDashboard, Library, LogOut, Megaphone, MessagesSquare, Moon, MonitorPlay,
-  Package, PanelLeft, Plus, ChevronDown, History, Keyboard, Puzzle, ScrollText, Search, Settings, ShieldCheck, Smile, Sparkles, Star, Sun, UserCircle2, UserPlus, Users,
-  Wallet, X, ListOrdered, Send, Code, Nfc, Server, Repeat, HeartPulse, KeyRound, Accessibility, FileText, Armchair, Coins, BookOpenText, Trophy, TrendingDown, BarChart3, Compass, CalendarRange, AlertOctagon, DoorOpen, FileBadge, Stethoscope, UsersRound, ListChecks, Ticket, MessageSquareHeart, NotebookPen, Landmark, Boxes, ClipboardList, ScanLine, Building, Smartphone, Images, Sprout, Calculator, BookCheck, FileSignature, UserCheck, Utensils, Pill, ShoppingBag, Baby, HandCoins, BookOpenCheck, BellRing, Table2, Tags } from 'lucide-react'
+  Menu, Package, PanelLeft, Plus, ChevronDown, History, Keyboard, Puzzle, ScrollText, Search, Settings, ShieldCheck, Smile, Sparkles, Star, Sun, UserCircle2, UserPlus, Users,
+  Wallet, Receipt, X, ListOrdered, Send, Code, Nfc, Server, Repeat, HeartPulse, KeyRound, Accessibility, FileText, Armchair, Coins, BookOpenText, Trophy, TrendingDown, BarChart3, Compass, CalendarRange, AlertOctagon, DoorOpen, FileBadge, Stethoscope, UsersRound, ListChecks, Ticket, MessageSquareHeart, NotebookPen, Landmark, Boxes, ClipboardList, ScanLine, Building, Smartphone, Images, Sprout, Calculator, BookCheck, FileSignature, UserCheck, Utensils, Pill, ShoppingBag, Baby, HandCoins, BookOpenCheck, BellRing, Table2, Tags } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useMe, useSession } from '@/lib/session'
 import { useNotificationCounts } from '@/lib/queries'
@@ -30,7 +31,7 @@ import { cn } from '@/lib/utils'
 import { rememberVisit, usePins } from '@/lib/pins'
 
 const ICONS: Record<string, ReactNode> = {
-  Award: <Award />, BadgeCheck: <BadgeCheck />, Banknote: <Banknote />, BedDouble: <BedDouble />, BookOpen: <BookOpen />, BrainCircuit: <BrainCircuit />,
+  Award: <Award />, Receipt: <Receipt />, BadgeCheck: <BadgeCheck />, Banknote: <Banknote />, BedDouble: <BedDouble />, BookOpen: <BookOpen />, BrainCircuit: <BrainCircuit />,
   Briefcase: <Briefcase />, Building2: <Building2 />, Bus: <Bus />, CalendarDays: <CalendarDays />, CalendarPlus: <CalendarPlus />, ClipboardCheck: <ClipboardCheck />,
   FileBarChart2: <FileBarChart2 />, FileSpreadsheet: <FileSpreadsheet />, FlaskConical: <FlaskConical />, Globe2: <Globe2 />, GraduationCap: <GraduationCap />,
   Zap: <Zap />, HeartHandshake: <HeartHandshake />, IdCard: <IdCard />, Layers: <Layers />, LayoutDashboard: <LayoutDashboard />, Library: <Library />, Megaphone: <Megaphone />,
@@ -132,7 +133,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {user.role !== 'SUPER_ADMIN' && <RoleTour role={user.role} userId={user.id} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar ws={ws} onToggle={toggleSidebar} onSearch={() => setSearch(true)} onAccount={() => setAccount(true)} />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-16 pt-5 outline-none sm:px-8 sm:pb-16 sm:pt-7"><SectionTabs ws={ws} /><PageChrome ws={ws} role={user.role}>{children}</PageChrome></main>
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-28 pt-4 outline-none sm:px-8 sm:pt-6 lg:pb-16 lg:pt-7"><SectionTabs ws={ws} /><PageChrome ws={ws} role={user.role}>{children}</PageChrome></main>
+        <MobileNav ws={ws} onMenu={() => setMobileOpen(true)} onSearch={() => setSearch(true)} />
         <AssistantLauncher />
       </div>
     </div>
@@ -237,7 +239,12 @@ function TopBar({ ws, onToggle, onSearch, onAccount }: { ws: Ws; onToggle: () =>
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-card/95 shadow-[0_1px_0_rgba(17,24,39,0.02),0_6px_16px_-12px_rgba(76,81,191,0.25)] backdrop-blur-md print:hidden">
       <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
-        <Button variant="ghost" size="icon" className="shrink-0" onClick={onToggle} aria-label="Toggle sidebar"><PanelLeft /></Button>
+        <Button variant="ghost" size="icon" className="hidden shrink-0 lg:inline-flex" onClick={onToggle} aria-label="Toggle sidebar"><PanelLeft /></Button>
+        {/* phones and tablets: school mark and the current page instead of the menu button (the menu lives in the bottom bar) */}
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
+          <SchoolMark tenant={tenant} />
+          <div className="min-w-0 leading-tight"><p className="truncate text-[15px] font-semibold">{item ? label(item) : t("shell.home", "Home")}</p><p className="truncate text-[11px] text-muted-foreground">{tenant?.name ?? "UnifiedTree"}</p></div>
+        </div>
 
         <div ref={quickRef} className="group/title relative hidden min-w-0 items-center gap-0.5 lg:flex">
           <button onClick={() => setMenu(menu === 'quick' ? '' : 'quick')} aria-expanded={menu === 'quick'} aria-label="Quick access: pinned and recent pages" className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-1 pe-2 ps-1 text-start transition-colors hover:bg-muted/70">
@@ -249,13 +256,13 @@ function TopBar({ ws, onToggle, onSearch, onAccount }: { ws: Ws; onToggle: () =>
           {menu === 'quick' && <QuickAccess pages={pages} pins={pins} recent={recent.filter((x) => x !== pathname)} onUnpin={toggle} onGo={(to) => { close(); navigate(to) }} />}
         </div>
 
-        <button onClick={onSearch} className="group mx-auto flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full border border-transparent bg-muted/70 px-3.5 text-[13px] text-muted-foreground transition-all hover:border-border hover:bg-card md:max-w-sm xl:max-w-md" aria-label="Search everything">
+        <button onClick={onSearch} className="group mx-auto hidden h-9 min-w-0 flex-1 cursor-pointer items-center sm:flex gap-2.5 rounded-full border border-transparent bg-muted/70 px-3.5 text-[13px] text-muted-foreground transition-all hover:border-border hover:bg-card md:max-w-sm xl:max-w-md" aria-label="Search everything">
           <Search className="size-4 shrink-0 transition-colors group-hover:text-brand" /><span className="flex-1 truncate text-start">{t('shell.searchEverything', 'Search everything…')}</span>
           <kbd className="hidden rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[11px] font-medium shadow-sm sm:inline">Ctrl K</kbd>
         </button>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          <div ref={newRef} className="relative">
+          <div ref={newRef} className="relative hidden lg:block">
             <Button onClick={() => setMenu(menu === 'new' ? '' : 'new')} aria-expanded={menu === 'new'} aria-label={t('shell.new', 'New')} className="rounded-full shadow-sm"><Plus /><span className="hidden sm:inline">{t('shell.new', 'New')}</span></Button>
             {menu === 'new' && (
               <div className={cn(pop, 'w-60')}>
@@ -265,11 +272,10 @@ function TopBar({ ws, onToggle, onSearch, onAccount }: { ws: Ws; onToggle: () =>
             )}
           </div>
           <PunchButton />
-          {tenant && <Button variant="ghost" onClick={openAssistant} className="hidden rounded-full text-brand hover:bg-brand-soft sm:inline-flex"><Sparkles />{t('shell.ask', 'Ask')}</Button>}
-          {tenant && <Button variant="ghost" size="icon" onClick={openAssistant} className="sm:hidden" aria-label="Ask the assistant"><Sparkles /></Button>}
+          {tenant && <Button variant="ghost" onClick={openAssistant} className="hidden rounded-full text-brand hover:bg-brand-soft lg:inline-flex"><Sparkles />{t('shell.ask', 'Ask')}</Button>}
           {divider}
           {user.role !== 'SUPER_ADMIN' && <div ref={bellRef}><NotificationCenter open={menu === 'bell'} onToggle={() => setMenu(menu === 'bell' ? '' : 'bell')} onClose={close} /></div>}
-          <div ref={helpRef} className="relative">
+          <div ref={helpRef} className="relative hidden sm:block">
             <Button variant="ghost" size="icon" className="relative" onClick={() => setMenu(menu === 'help' ? '' : 'help')} aria-label="Help"><HelpCircle />{unseen && <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-brand ring-2 ring-card" />}</Button>
             {menu === 'help' && (
               <div className={cn(pop, 'w-80 text-sm')}>
@@ -296,7 +302,7 @@ function TopBar({ ws, onToggle, onSearch, onAccount }: { ws: Ws; onToggle: () =>
           <div ref={meRef} className="relative">
             <button onClick={() => setMenu(menu === 'me' ? '' : 'me')} aria-expanded={menu === 'me'} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full p-0.5 pe-1.5 transition-colors hover:bg-muted" aria-label="Your account">
               <Avatar name={user.name} className="size-8" />
-              <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", menu === "me" && "rotate-180")} />
+              <ChevronDown className={cn("hidden size-3.5 text-muted-foreground transition-transform sm:block", menu === "me" && "rotate-180")} />
             </button>
             {menu === 'me' && <ProfileMenu onClose={close} onAccount={onAccount} />}
           </div>
@@ -502,6 +508,48 @@ function CommandPalette({ ws, onClose }: { ws: Ws; onClose: () => void }) {
   )
 }
 
+/** Phones and tablets: an app-style bottom bar with home, search, create, the assistant and the full menu. */
+function MobileNav({ ws, onMenu, onSearch }: { ws: Ws; onMenu: () => void; onSearch: () => void }) {
+  const { t } = useTranslation()
+  const { tenant } = useMe()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [sheet, setSheet] = useState(false)
+  const tab = 'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors [&>svg]:size-[22px]'
+  const idle = 'text-muted-foreground hover:text-foreground'
+  return (
+    <>
+      <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_rgba(17,24,39,0.25)] backdrop-blur-md lg:hidden print:hidden">
+        <div className="mx-auto flex h-16 max-w-lg items-stretch px-2">
+          <Link to="/" aria-current={pathname === '/' ? 'page' : undefined} className={cn(tab, pathname === '/' ? 'text-brand' : idle)}><LayoutDashboard />{t('shell.home', 'Home')}</Link>
+          <button onClick={onSearch} className={cn(tab, idle)}><Search />{t('shell.search', 'Search')}</button>
+          {ws.newMenu.length > 0 && (
+            <div className="flex flex-1 items-start justify-center">
+              <button onClick={() => setSheet(true)} aria-label={t('shell.new', 'New')} className="-mt-5 grid size-14 cursor-pointer place-items-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 ring-4 ring-card transition active:scale-95 [&>svg]:size-6"><Plus /></button>
+            </div>
+          )}
+          {tenant && <button onClick={openAssistant} className={cn(tab, idle)}><Sparkles />{t('shell.ask', 'Ask')}</button>}
+          <button onClick={onMenu} className={cn(tab, idle)}><Menu />{t('shell.menu', 'Menu')}</button>
+        </div>
+      </nav>
+      {sheet && createPortal(
+        <div className="fixed inset-0 z-50 flex items-end bg-zinc-950/40 backdrop-blur-[2px] lg:hidden" onClick={() => setSheet(false)}>
+          <div role="dialog" aria-label="Create" className="anim-rise w-full rounded-t-3xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop" onClick={(e) => e.stopPropagation()}>
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
+            <p className="mb-2 px-1 text-sm font-semibold">{t('shell.create', 'Create new')}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {ws.newMenu.map((x) => (
+                <button key={x.label} onClick={() => { setSheet(false); navigate(x.to) }} className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-border/70 p-3 text-center text-[12px] font-medium leading-tight hover:bg-muted [&>span>svg]:size-5">
+                  <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">{ICONS[x.icon] ?? <Plus />}</span>{x.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>, document.body)}
+    </>
+  )
+}
+
 /** Tabs for the pages folded into one sidebar entry, shown above the page. */
 function SectionTabs({ ws }: { ws: Ws }) {
   const { pathname } = useLocation()
@@ -510,12 +558,12 @@ function SectionTabs({ ws }: { ws: Ws }) {
   if (!hub?.children) return null
   const current = activeChild(hub, pathname)
   return (
-    <nav aria-label={label(hub)} className="-mx-4 mb-5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 print:hidden [&::-webkit-scrollbar]:hidden">
+    <nav aria-label={label(hub)} className="-mx-4 mb-4 overflow-x-auto sm:mb-5 px-4 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 print:hidden [&::-webkit-scrollbar]:hidden">
       <div className="flex min-w-max items-center gap-2">
         <span className="me-2 hidden items-center gap-2 text-[13px] font-semibold text-foreground sm:flex"><span className="flex size-7 items-center justify-center rounded-lg bg-brand-soft text-brand [&>svg]:size-4">{ICONS[hub.icon]}</span>{label(hub)}</span>
         {hub.children.map((c) => (
           <NavLink key={c.to} to={c.to} aria-current={current === c ? 'page' : undefined} ref={(el) => { if (el && current === c) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}
-            className={cn('flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors [&>svg]:size-4', current === c ? 'border-brand bg-brand text-white shadow-sm' : 'border-border/70 bg-card text-muted-foreground hover:border-brand/40 hover:text-brand')}>
+            className={cn('flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors sm:px-3.5 sm:py-1.5 sm:text-[13px] [&>svg]:size-3.5 sm:[&>svg]:size-4', current === c ? 'border-brand bg-brand text-white shadow-sm' : 'border-border/70 bg-card text-muted-foreground hover:border-brand/40 hover:text-brand')}>
             {ICONS[c.icon]}{label(c)}
           </NavLink>
         ))}

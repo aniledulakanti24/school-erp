@@ -748,7 +748,7 @@ export interface EquipmentBooking { id: string; tenantId: string; equipmentId: s
 
 // ---------------- Phase 8: school & college essentials ----------------
 
-export type CertificateKind = 'TC' | 'BONAFIDE' | 'CHARACTER' | 'STUDY' | 'MIGRATION'
+export type CertificateKind = 'TC' | 'BONAFIDE' | 'CHARACTER' | 'STUDY' | 'STUDY_CONDUCT' | 'MIGRATION'
 export interface CertificateIssue { id: string; tenantId: string; kind: CertificateKind; serial: string; learnerId: string; issuedAt: string; issuedBy: string; fields: Record<string, string>; status: 'ISSUED' | 'CANCELLED'; cancelReason?: string }
 export interface PromotionRun { id: string; tenantId: string; createdAt: string; createdBy: string; status: 'DRAFT' | 'APPLIED'; rows: { learnerId: string; fromSectionId: string; toSectionId: string | null; decision: 'PROMOTE' | 'DETAIN' | 'GRADUATE'; reason: string }[] }
 export interface HomeworkEntry { id: string; tenantId: string; sectionId: string; courseId: string; date: string; dueDate: string; title: string; details: string; by: string; acks: { learnerId: string; at: string; by: string }[] }
@@ -777,7 +777,7 @@ export interface Grievance { id: string; tenantId: string; ref: string; category
 export type AccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'INCOME' | 'EXPENSE'
 export interface LedgerAccount { code: string; name: string; type: AccountType }
 export interface JournalLine { account: string; debit: number; credit: number }
-export interface Journal { id: string; tenantId: string; date: string; narration: string; source: 'FEE' | 'RECEIPT' | 'PAYROLL' | 'PURCHASE' | 'ISSUE' | 'VENDOR_PAYMENT' | 'MANUAL' | 'BANK' | 'OPENING'; ref: string; lines: JournalLine[]; by?: string }
+export interface Journal { id: string; tenantId: string; date: string; narration: string; source: 'FEE' | 'RECEIPT' | 'PAYROLL' | 'PURCHASE' | 'ISSUE' | 'VENDOR_PAYMENT' | 'MANUAL' | 'BANK' | 'OPENING' | 'EXPENSE'; ref: string; lines: JournalLine[]; by?: string }
 export interface BankLine { id: string; tenantId: string; date: string; description: string; amount: number /* + deposit, − withdrawal */; reference: string; matchedJournalId?: string; matchedBy?: 'AUTO' | 'MANUAL' }
 
 export interface StockItem { id: string; tenantId: string; name: string; category: string; unit: string; reorderLevel: number; unitCost: number }

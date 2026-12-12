@@ -18,6 +18,7 @@ import { ListRow, WidgetBoard, WidgetCard, WidgetEmpty, type WidgetDef } from '@
 import { useExtras } from './Extras'
 import { AttentionWidget, BriefKpi, InboxWidget, NoticesWidget, PeriodPicker, TodoWidget, UpcomingWidget, useMarksProgress } from './widgets'
 import { HomeAside, HomeLayout, WelcomeBanner } from '@/components/HomeLayout'
+import { HomeBusCard, TeacherShortcuts } from '@/components/QuickActions'
 
 const SECTIONS = [{ id: 'glance', label: 'At a glance' }, { id: 'today', label: 'My day' }, { id: 'classes', label: 'My classes' }, { id: 'comms', label: 'School and communication' }]
 const DEFAULTS = ['k-today', 'k-att', 'k-grade', 'k-hw', 'todo', 'classes', 'attention', 'classTeacher', 'marks', 'lowAtt', 'load', 'sections', 'learners', 'toGrade', 'notices', 'upcoming']
@@ -39,11 +40,13 @@ export default function FacultyDashboardView({ d }: { d: FacultyDashboard }) {
       ]} />}>
       <PageHeader title="Dashboard" description={user.title} />
       <WelcomeBanner kind="teacher" title={`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, ${firstName(user.name)}!`} message={<>You have <b>{d.classes.length} classes</b> today{d.classTeacherOf.some((c) => !c.markedToday) ? <> and your class register is waiting</> : ''}. {d.lowAttendance.length ? <><b>{d.lowAttendance.length}</b> learners need attention for attendance.</> : 'Everyone in your classes is on track.'}</>} />
+      <TeacherShortcuts />
+      <HomeBusCard fleet />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={DEFAULTS}
         toolbar={<>
           <PeriodPicker days={days} onChange={setDays} />
-          <Link to="/attendance"><Button variant="outline"><ClipboardCheck />{t('att.mark')}</Button></Link>
-          <Link to="/diary"><Button variant="outline"><NotebookPen />Set homework</Button></Link>
+          <Link to="/attendance" className="hidden sm:block"><Button variant="outline"><ClipboardCheck />{t('att.mark')}</Button></Link>
+          <Link to="/diary" className="hidden sm:block"><Button variant="outline"><NotebookPen />Set homework</Button></Link>
           <Button variant="outline" onClick={() => window.print()}><Printer />Print or PDF</Button>
         </>} />
       </HomeLayout>

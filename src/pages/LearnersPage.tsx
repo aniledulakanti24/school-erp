@@ -97,8 +97,8 @@ export default function LearnersPage() {
             : <StatCard label="New this year" value={f.number(s.newThisYear)} icon={<UserPlus />} tone="info" hint="Enrolled since 1 April" onClick={() => setAtt('new')} />}
         </div>) })()}
 
-      <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
+      <Card className="mb-4 grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4 lg:grid-cols-4">
+        <div className="relative col-span-2 sm:col-span-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="ps-9" placeholder="Name, admission no, APAAR…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('common.search')} />
         </div>
@@ -136,7 +136,7 @@ export default function LearnersPage() {
               <thead>
                 <tr>
                   {isAdmin && <Th className="w-10"><input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={togglePage} className="size-4 cursor-pointer accent-[var(--brand)]" /></Th>}
-                  <Th>{t('common.name')}</Th><Th>Admission no.</Th><Th>{t('common.programme')}</Th><Th>{t('common.section')}</Th>
+                  <Th>{t('common.name')}</Th><Th className="hidden sm:table-cell">Admission no.</Th><Th className="hidden md:table-cell">{t('common.programme')}</Th><Th>{t('common.section')}</Th>
                   <Th className="hidden xl:table-cell">{tenant?.country === 'IN' ? 'APAAR ID' : 'Nationality'}</Th><Th className="text-end">{t('nav.attendance')}</Th>
                 </tr>
               </thead>
@@ -153,8 +153,8 @@ export default function LearnersPage() {
                         </span>
                       </Link>
                     </Td>
-                    <Td className="font-mono text-xs">{l.admissionNo}</Td>
-                    <Td className="max-w-56 truncate">{l.programName}</Td>
+                    <Td className="hidden font-mono text-xs sm:table-cell">{l.admissionNo}</Td>
+                    <Td className="hidden max-w-56 truncate md:table-cell">{l.programName}</Td>
                     <Td>{l.sectionName}</Td>
                     <Td className="hidden font-mono text-xs xl:table-cell">{tenant?.country === 'IN' ? l.apaarId ?? '—' : l.nationality}</Td>
                     <Td className="text-end">

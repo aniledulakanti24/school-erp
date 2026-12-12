@@ -32,11 +32,11 @@ export function PunchButton() {
   )
   const isIn = !!t?.in
   return (
-    <button onClick={() => punch.mutate()} disabled={punch.isPending} title={isIn ? `In since ${t!.in} — tap to punch out` : `Arrivals after ${q.data!.lateAfter} are marked late`}
-      className={cn('flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition disabled:opacity-60',
+    <button onClick={() => punch.mutate()} disabled={punch.isPending} aria-label={isIn ? 'Punch out' : 'Punch in'} title={isIn ? `In since ${t!.in} — tap to punch out` : `Arrivals after ${q.data!.lateAfter} are marked late`}
+      className={cn('flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition disabled:opacity-60 sm:px-3',
         isIn ? 'bg-card text-foreground ring-1 ring-border hover:bg-muted' : 'bg-success text-white shadow-sm hover:bg-success/90')}>
-      {isIn ? <><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span><span className="hidden sm:inline">In {t!.in} ·</span><LogOut className="size-3.5" />Punch out</>
-        : <><LogIn className="size-3.5" />Punch in</>}
+      {isIn ? <><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span><span className="hidden sm:inline">In {t!.in} ·</span><LogOut className="size-3.5" /><span className="hidden sm:inline">Punch out</span></>
+        : <><LogIn className="size-3.5" /><span>Punch in</span></>}
     </button>
   )
 }

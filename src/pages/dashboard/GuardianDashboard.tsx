@@ -17,6 +17,7 @@ import { HomeAside, HomeLayout, WelcomeBanner } from '@/components/HomeLayout'
 import { AttendanceStrip } from '@/components/learner-widgets'
 import { ListRow, WidgetBoard, WidgetCard, WidgetEmpty, type WidgetDef } from '@/components/WidgetBoard'
 import { Badge, Button, PageHeader, StatCard } from '@/components/ui'
+import { HomeBusCard, ParentShortcuts } from '@/components/QuickActions'
 
 type Extra = DashboardExtrasLearner['children'][number]
 type Lms = Extract<LmsSummary, { kind: 'learner' }>['children'][number]
@@ -56,10 +57,12 @@ export default function GuardianDashboardView({ d }: { d: GuardianDashboard }) {
       <PageHeader title="Dashboard" description={f.date(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} actions={<ChildSwitcher mode="small" className="hidden md:block xl:hidden" kids={sk} value={kid.learner.id} onChange={setKid} />} />
       <ChildSwitcher mode="swipe" className="mb-5 md:hidden" kids={sk} value={kid.learner.id} onChange={setKid} />
       <WelcomeBanner kind="parent" title={`${greet}, ${firstName(user.name)}!`} message={<>{kid.learner.firstName} has attended <b>{kid.attendance.pct ?? '—'}%</b> of school days this term.{lp.focus ? <> This week, help with <b>{lp.focus}</b>.</> : ''}</>} />
+      <HomeBusCard learnerId={kid.learner.id} />
+      <ParentShortcuts />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={DEFAULTS}
         toolbar={<>
-          <Link to="/fees"><Button variant="outline"><Wallet />Pay fees</Button></Link>
-          <Link to="/communication?tab=messages&new=1"><Button variant="outline"><MessageSquare />Message teacher</Button></Link>
+          <Link to="/fees" className="hidden sm:block"><Button variant="outline"><Wallet />Pay fees</Button></Link>
+          <Link to="/communication?tab=messages&new=1" className="hidden sm:block"><Button variant="outline"><MessageSquare />Message teacher</Button></Link>
           <Button variant="outline" onClick={() => window.print()}><Printer />Print or PDF</Button>
         </>} />
       </HomeLayout>
@@ -253,7 +256,7 @@ function Reminders({ kids }: { kids: LearnerSummary[] }) {
   if (!r) return null
   const snooze = (ms: number) => { const next = { ...snoozed, [r.id]: Date.now() + ms }; setSnoozed(next); try { localStorage.setItem(SNOOZE_KEY, JSON.stringify(next)) } catch { /* private mode */ } }
   return (
-    <div role="status" className={cn('fixed bottom-4 start-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-xl border bg-card p-3 shadow-pop print:hidden lg:start-72', r.tone === 'danger' ? 'border-danger/30' : 'border-warning/40')}>
+    <div role="status" className={cn('fixed bottom-24 start-4 z-40 w-[min(22rem,calc(100vw-2rem))] lg:bottom-4 rounded-xl border bg-card p-3 shadow-pop print:hidden lg:start-72', r.tone === 'danger' ? 'border-danger/30' : 'border-warning/40')}>
       <div className="flex items-start gap-3">
         <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', r.tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-warning/12 text-warning')}><Bell className="size-4" /></span>
         <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold">{r.title}</p><p className={cn('text-xs', r.tone === 'danger' ? 'text-danger' : 'text-muted-foreground')}>{r.when}</p></div>

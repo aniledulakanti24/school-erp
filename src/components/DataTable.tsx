@@ -86,13 +86,30 @@ export function DataTable<T>({ rows, columns, rowKey, tabs, searchPlaceholder = 
         <div className="ms-auto">{exportName && <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filtered.length}><Download />Export</Button>}</div>
       </div>
       {tabs && (
-        <div className="mb-3 flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-muted/70 p-0.5 text-[13px] sm:inline-flex" role="tablist">
-          {tabs.map((t) => { const n = rows.filter(t.test).length; return <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setPage(0) }} className={cn('cursor-pointer rounded-md px-2.5 py-1 font-medium', tab === t.id ? 'bg-card text-foreground shadow-card ring-1 ring-border' : 'text-muted-foreground hover:text-foreground')}>{t.label} <span className="ms-1 rounded bg-muted px-1 text-[11px] tabular-nums text-muted-foreground">{n}</span></button> })}
+        <div className="mb-3 flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted/70 p-0.5 text-[13px] [scrollbar-width:none] sm:inline-flex sm:flex-wrap" role="tablist">
+          {tabs.map((t) => { const n = rows.filter(t.test).length; return <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setPage(0) }} className={cn("shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 font-medium", tab === t.id ? 'bg-card text-foreground shadow-card ring-1 ring-border' : 'text-muted-foreground hover:text-foreground')}>{t.label} <span className="ms-1 rounded bg-muted px-1 text-[11px] tabular-nums text-muted-foreground">{n}</span></button> })}
         </div>
       )}
       <Card className="overflow-x-auto">
         {!shown.length ? (empty ?? <EmptyState title="Nothing here" description={q ? 'Try a different search.' : undefined} />) : (
-          <table className="w-full text-sm">
+          <>
+          {/* phones: each row becomes a compact card — the first column as the title, the key columns as labelled details */}
+          <ul className="divide-y divide-border sm:hidden">{shown.map((r) => {
+            const [main, ...rest] = columns
+            const details = rest.filter((c) => c.header && c.hideBelow !== 'md' && c.hideBelow !== 'lg')
+            const actions = rest.filter((c) => !c.header)
+            return (
+              <li key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cn('flex items-start gap-3 px-3.5 py-3', onRowClick && 'cursor-pointer active:bg-muted/60')}>
+                {selectable && <input type="checkbox" aria-label="Select row" checked={picked.has(rowKey(r))} onClick={(e) => e.stopPropagation()} onChange={() => toggle(rowKey(r))} className="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--brand)]" />}
+                <div className="min-w-0 flex-1">
+                  <div className="min-w-0 text-sm font-medium">{main.cell(r)}</div>
+                  {details.length > 0 && <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">{details.map((c) => <div key={c.key} className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-muted-foreground">{c.header}</dt><dd className="min-w-0 truncate font-medium [&_*]:text-[12px]">{c.cell(r)}</dd></div>)}</dl>}
+                </div>
+                {actions.length > 0 && <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>{actions.map((c) => <div key={c.key}>{c.cell(r)}</div>)}</div>}
+              </li>
+            )
+          })}</ul>
+          <table className="hidden w-full text-sm sm:table">
             <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
               <tr>{selectable && <th className="w-10 px-4"><input type="checkbox" aria-label="Select all on this page" checked={allOnPage} ref={(el) => { if (el) el.indeterminate = !allOnPage && pageKeys.some((k) => picked.has(k)) }} onChange={togglePage} className="size-4 cursor-pointer accent-[var(--brand)]" /></th>}{columns.map((c) => (
                 <th key={c.key} scope="col" className={cn('h-9 px-4 text-start font-medium', c.hideBelow && hide[c.hideBelow], c.className)} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
@@ -107,6 +124,7 @@ export function DataTable<T>({ rows, columns, rowKey, tabs, searchPlaceholder = 
               </tr>
             ))}</tbody>
           </table>
+          </>
         )}
       </Card>
       {selectable && <BulkBar count={picked.size} total={filtered.length} onSelectAll={() => setPicked(new Set(filtered.map(rowKey)))} onClear={clear}>{bulkActions!(selectedRows, clear)}</BulkBar>}

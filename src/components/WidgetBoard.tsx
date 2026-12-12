@@ -50,7 +50,7 @@ export function WidgetBoard({ storageKey, sections, widgets, defaults, toolbar, 
           <button onClick={newBoard} aria-label="New dashboard" title="New dashboard" className="grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><Plus className="size-4" /></button>
         </div>
         {toolbar}
-        <div className="ms-auto flex flex-wrap items-center gap-2">
+        <div className={cn("ms-auto flex-wrap items-center gap-2 sm:flex", editing ? "flex" : "hidden")}>
           {editing ? <>
             <Button variant="outline" onClick={reset}><RotateCcw />Reset</Button>
             <Button variant="outline" onClick={() => setAdding(true)}><Plus />Add widgets</Button>

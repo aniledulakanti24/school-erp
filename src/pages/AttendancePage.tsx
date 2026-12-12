@@ -187,7 +187,7 @@ function MarkSheet({ sectionId, date, onBack }: { sectionId: string; date: strin
             </li>
           ))}
         </ul>
-        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-card p-4">
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-card p-4">
           <div className="flex flex-wrap gap-3 text-sm">
             {(['P', 'A', 'L', 'E'] as AttendanceStatus[]).map((s) => <span key={s}>{t(STATUS_KEY[s])}: <b className="tabular-nums">{counts[s]}</b></span>)}
           </div>

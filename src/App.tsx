@@ -81,6 +81,7 @@ const ElectivesPage = lazy(() => import('@/pages/ElectivesPage'))
 const ExamServicesPage = lazy(() => import('@/pages/ExamServicesPage'))
 const GrievancesPage = lazy(() => import('@/pages/GrievancesPage'))
 const AccountsPage = lazy(() => import('@/pages/AccountsPage'))
+const ExpensesPage = lazy(() => import('@/pages/ExpensesPage'))
 const StorePage = lazy(() => import('@/pages/StorePage'))
 const LessonPlansPage = lazy(() => import('@/pages/LessonPlansPage'))
 const OsmPage = lazy(() => import('@/pages/OsmPage'))
@@ -231,6 +232,7 @@ export default function App() {
               <Route path="/exam-services" element={<Protected roles={['INST_ADMIN', 'STUDENT', 'GUARDIAN']}><ExamServicesPage /></Protected>} />
               <Route path="/grievances" element={<Protected roles={['INST_ADMIN', 'FACULTY', 'STUDENT', 'GUARDIAN']}><GrievancesPage /></Protected>} />
               <Route path="/accounts" element={<Protected roles={ADMIN}><AccountsPage /></Protected>} />
+              <Route path="/expenses" element={<Protected roles={ADMIN}><ExpensesPage /></Protected>} />
               <Route path="/store" element={<Protected roles={ADMIN}><StorePage /></Protected>} />
               <Route path="/lesson-plans" element={<Protected roles={STAFFISH}><LessonPlansPage /></Protected>} />
               <Route path="/exams/osm" element={<Protected roles={STAFFISH}><OsmPage /></Protected>} />

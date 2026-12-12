@@ -148,7 +148,7 @@ function Register({ sectionId }: { sectionId: string }) {
             <span className="text-xs font-bold">{m === 'P' ? <Check className="size-4 text-success" /> : m}</span>
           </button>) })}
       </div>
-      <div className="sticky bottom-0 -mx-4 bg-background/95 px-4 pb-1 pt-2 backdrop-blur">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 -mx-4 bg-background/95 px-4 pb-1 pt-2 backdrop-blur">
         <button disabled={!dirty || save.isPending} onClick={() => save.mutate()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-brand-foreground disabled:opacity-50">
           <CheckCircle2 className="size-5" />{save.isPending ? 'Saving…' : dirty ? `Save register · ${counts[1].n} absent` : 'Saved'}
         </button>

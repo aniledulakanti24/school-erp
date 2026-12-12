@@ -20,7 +20,7 @@ const canSeeLearner = (db: Db, user: User, id: string) => {
 }
 const KIND: Record<CertificateKind, { code: string; label: string }> = {
   TC: { code: 'TC', label: 'Transfer certificate' }, BONAFIDE: { code: 'BON', label: 'Bonafide certificate' }, CHARACTER: { code: 'CHR', label: 'Character certificate' },
-  STUDY: { code: 'STD', label: 'Study certificate' }, MIGRATION: { code: 'MIG', label: 'Migration certificate' },
+  STUDY: { code: 'STD', label: 'Study certificate' }, STUDY_CONDUCT: { code: 'SCC', label: 'Study & conduct certificate' }, MIGRATION: { code: 'MIG', label: 'Migration certificate' },
 }
 const rank = (code: string) => (code === 'LKG' ? 0 : code === 'UKG' ? 1 : /^G\d+$/.test(code) ? Number(code.slice(1)) + 1 : -1)
 

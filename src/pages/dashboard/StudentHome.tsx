@@ -18,6 +18,7 @@ import { AttentionWidget, InboxWidget, NoticesWidget, PeriodPicker, UpcomingWidg
 import { HomeAside, HomeLayout, WelcomeBanner } from '@/components/HomeLayout'
 import { StudentSnapshot } from './StudentSnapshot'
 import { StudentClasses, StudentKpi, StudentResultsKpi, StudentTodo } from './StudentWidgets'
+import { HomeBusCard, StudentShortcuts } from '@/components/QuickActions'
 
 const SECTIONS = [{ id: 'glance', label: 'At a glance' }, { id: 'today', label: 'My day' }, { id: 'learning', label: 'Learning and progress' }, { id: 'school', label: 'School and records' }]
 type Lms = Extract<LmsSummary, { kind: 'learner' }>['children'][number]
@@ -36,11 +37,13 @@ export function StudentHome({ d }: { d: LearnerSummary }) {
       <HomeLayout aside={<HomeAside name={`${d.learner.firstName} ${d.learner.lastName}`} role={`${d.learner.sectionName} · student`} photo={d.learner.photo} progressTitle="My 360° growth" progress={areas.length ? areas : lp.progress} />}>
       <PageHeader title="Dashboard" description={`${d.learner.programName} · ${d.learner.sectionName}`} />
       <WelcomeBanner kind="student" title={`Welcome back, ${d.learner.firstName}!`} message={lp.assessed ? <>You’re strong in <b>{lp.strong} of {lp.assessed}</b> topics so far.{lp.focus ? <> Keep it up and practise <b>{lp.focus}</b> next.</> : ' Keep it up!'}</> : <>Your attendance is <b>{d.attendance.pct ?? '—'}%</b> this term. Keep it up!</>} />
+      <HomeBusCard learnerId={d.learner.id} />
+      <StudentShortcuts />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={defaults} insert={{ after: 'glance', node: <StudentSnapshot learnerId={d.learner.id} /> }}
         toolbar={<>
           <PeriodPicker days={days} onChange={setDays} />
-          <Link to="/learn"><Button variant="outline"><BookOpen />My courses</Button></Link>
-          <Link to="/results"><Button variant="outline"><Award />Results</Button></Link>
+          <Link to="/learn" className="hidden sm:block"><Button variant="outline"><BookOpen />My courses</Button></Link>
+          <Link to="/results" className="hidden sm:block"><Button variant="outline"><Award />Results</Button></Link>
           <Button variant="outline" onClick={() => window.print()}><Printer />Print or PDF</Button>
         </>} />
       </HomeLayout>

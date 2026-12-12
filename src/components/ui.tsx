@@ -119,10 +119,10 @@ export const Table = ({ className, ...p }: HTMLAttributes<HTMLTableElement>) => 
   </div>
 )
 export const Th = ({ className, ...p }: ThHTMLAttributes<HTMLTableCellElement>) => (
-  <th className={cn('h-9 border-b border-border bg-muted/50 px-4 text-start text-xs font-medium text-muted-foreground first:rounded-tl-lg last:rounded-tr-lg', className)} {...p} />
+  <th className={cn('h-9 border-b border-border bg-muted/50 px-3 text-start sm:px-4 text-xs font-medium text-muted-foreground first:rounded-tl-lg last:rounded-tr-lg', className)} {...p} />
 )
 export const Td = ({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) => (
-  <td className={cn('border-b border-border px-4 py-2.5 align-middle', className)} {...p} />
+  <td className={cn('border-b border-border px-3 py-2.5 align-middle sm:px-4', className)} {...p} />
 )
 
 // ---------- Misc ----------
@@ -171,16 +171,16 @@ export function PageHeader({ title, description, actions, crumbs }: { title: str
     </div>
   )
   return (
-    <div className="mb-7">
+    <div className="mb-5 sm:mb-7">
       {crumbs && crumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <nav aria-label="Breadcrumb" className="mb-2 hidden flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:flex">
           {crumbs.map((c, i) => <span key={i} className="flex items-center gap-1">{c.to ? <a href={c.to} onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', c.to); window.dispatchEvent(new PopStateEvent('popstate')) }} className="hover:text-foreground hover:underline">{c.label}</a> : <span aria-current="page">{c.label}</span>}{i < crumbs.length - 1 && <span aria-hidden className="text-border-strong">/</span>}</span>)}
         </nav>
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
-          {description && <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+          {description && <p className="mt-1 line-clamp-2 max-w-3xl text-[13px] text-muted-foreground sm:mt-1.5 sm:line-clamp-none sm:text-sm">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         {/* Where a page's child switcher moves on wider screens (filled by ChildSwitcher through a portal). */}
@@ -222,14 +222,14 @@ export function StatCard({ label, value, icon, hint, tone = 'brand', delta, spar
 }) {
   const hasSpark = !!spark && spark.filter((v) => v !== null).length > 1
   const body = (
-    <Card className={cn('relative flex h-full flex-col overflow-hidden p-4', hasSpark && 'pb-0', (to || onClick) && 'transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-pop')}>
+    <Card data-stat className={cn('relative flex h-full flex-col overflow-hidden p-3.5 sm:p-4', hasSpark && 'pb-0 sm:pb-0', (to || onClick) && 'transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-pop')}>
       <div className="flex items-center gap-2.5">
         {icon && <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4', TONE_CHIP[tone])}>{icon}</span>}
-        <p className="line-clamp-2 text-[13px] font-medium leading-tight text-muted-foreground">{label}</p>
+        <p className="line-clamp-2 text-[12px] font-medium leading-tight text-muted-foreground sm:text-[13px]">{label}</p>
       </div>
-      <p className="mt-3 flex flex-wrap items-center gap-2 text-[26px] font-semibold leading-none tracking-tight tabular-nums">{value}{delta && <DeltaPill delta={delta} />}</p>
-      {hint && <div className="mt-1.5 text-xs text-muted-foreground">{hint}</div>}
-      {hasSpark ? <Sparkline data={spark!} tone={tone === 'warning' ? 'warning' : tone === 'danger' ? 'danger' : 'info'} area className="-mx-4 mt-auto h-10 w-[calc(100%+2rem)] pt-2" /> : <div className="mt-auto" />}
+      <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[21px] font-semibold leading-none tracking-tight tabular-nums sm:mt-3 sm:gap-2 sm:text-[26px]">{value}{delta && <DeltaPill delta={delta} />}</p>
+      {hint && <div className="mt-1.5 line-clamp-2 text-[11px] text-muted-foreground sm:text-xs">{hint}</div>}
+      {hasSpark ? <Sparkline data={spark!} tone={tone === 'warning' ? 'warning' : tone === 'danger' ? 'danger' : 'info'} area className="-mx-3.5 mt-auto h-9 w-[calc(100%+1.75rem)] pt-2 sm:-mx-4 sm:h-10 sm:w-[calc(100%+2rem)]" /> : <div className="mt-auto" />}
     </Card>
   )
   if (onClick && !to) return <button type="button" onClick={onClick} className="block h-full w-full cursor-pointer text-start">{body}</button>
@@ -244,7 +244,7 @@ export function SectionHeading({ children, action }: { children: ReactNode; acti
 // ---------- Tabs ----------
 export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[]; className?: string }) {
   return (
-    <div role="tablist" className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-full border border-border/70 bg-card p-1 shadow-card', className)}>
+    <div role="tablist" className={cn('inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-border/70 bg-card p-1 shadow-card [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden', className)}>
       {items.map((it) => (
         <button
           key={it.value}
@@ -252,7 +252,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            'cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors',
+            'shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors sm:px-3.5',
             value === it.value ? 'bg-brand text-white shadow-sm' : 'text-muted-foreground hover:bg-brand-soft hover:text-brand',
           )}
         >
@@ -330,7 +330,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] lg:bottom-4 flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="pointer-events-auto flex max-w-md items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium shadow-pop">
             {t.tone === 'success' ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-danger" />}

@@ -185,3 +185,13 @@ h1, h2, h3 { letter-spacing: -0.011em; }
 .anim-flip { animation: ut-flip 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .tilt { transition: transform 0.3s ease, box-shadow 0.3s ease; }
 .tilt:hover { transform: perspective(900px) rotateY(-6deg) rotateX(3deg) translateY(-3px); }
+
+/* ---------- Phones ---------- */
+@media (max-width: 639px) {
+  /* figure cards sit two to a row instead of one huge card per row */
+  .grid:has(> [data-stat], > a > [data-stat], > button > [data-stat], > div > [data-stat]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* hide scrollbars on horizontally scrolling chip rows */
+  main [class*="overflow-x-auto"] { scrollbar-width: none; }
+  /* printing is a desktop task: keep phone toolbars short */
+  main button:has(> .lucide-printer) { display: none; }
+}

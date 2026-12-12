@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Bus, Clock, Gauge, MapPin, Phone, Plus, Route, Trash2, UserRound, Users } from 'lucide-react'
+import { AlertTriangle, Bus, Gauge, Phone, Plus, Route, Trash2, Users } from 'lucide-react'
 import { api, qs } from '@/lib/api'
 import type { LearnerRow } from '@/lib/apiTypes'
 import { errorMessage } from '@/lib/queries'
-import { etaMinutes, type BusState } from '@/lib/transport'
 import { useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import type { BusRoute } from '@/types'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, Progress, SectionHeading, Select, Skeleton, StatCard, Table, Td, Th, useToast } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, Dialog, EmptyState, Field, Input, PageHeader, SectionHeading, Select, Skeleton, StatCard, Table, Td, Th, useToast } from '@/components/ui'
+import { BusTracker, FleetBoard, StopTimeline } from '@/components/LiveTracker'
+import { useBus } from '@/lib/busLive'
 import { BusMap } from '@/components/BusMap'
 
 export type RouteRow = BusRoute & { riderCount: number; riderList: { learnerId: string; name: string; stop: number; section: string }[] }
@@ -31,18 +32,8 @@ export default function TransportPage() {
           <StatCard label="Seats used" value={`${seats ? Math.round((riders / seats) * 100) : 0}%`} icon={<Gauge />} tone={riders / Math.max(1, seats) > 0.9 ? 'warning' : 'success'} hint={`${seats - riders} seats free`} />
           <StatCard label="Nearly full routes" value={full} icon={<AlertTriangle />} tone={full ? 'warning' : 'success'} hint="above 90% of capacity" />
         </div>) })()}
-      <SectionHeading>Routes</SectionHeading>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {data.map((r) => (
-          <button key={r.id} onClick={() => setSel(r.id)} className="cursor-pointer text-start">
-            <Card className={cn('p-4 transition-colors hover:border-border-strong', route?.id === r.id && 'border-brand ring-2 ring-brand/30')}>
-              <p className="flex items-center gap-2 font-semibold"><Bus className="size-4 text-brand" />{r.name}</p>
-              <p className="text-xs text-muted-foreground">{r.vehicleNo} · {r.driver}</p>
-              <div className="mt-2 flex items-center gap-2"><Progress value={(r.riderCount / r.capacity) * 100} className="flex-1" tone={r.riderCount / r.capacity > 0.9 ? 'warning' : 'brand'} /><span className="text-xs tabular-nums text-muted-foreground">{r.riderCount}/{r.capacity}</span></div>
-            </Card>
-          </button>
-        ))}
-      </div>
+      <SectionHeading>Live fleet</SectionHeading>
+      <div className="mb-4"><FleetBoard routes={data} selected={route?.id} onSelect={setSel} /></div>
       {route && <RouteDetail route={route} admin={user.role === 'INST_ADMIN'} />}
     </>
   )
@@ -52,17 +43,16 @@ function RouteDetail({ route, admin }: { route: RouteRow; admin: boolean }) {
   const qc = useQueryClient()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
-  const [state, setState] = useState<BusState | null>(null)
-  const onState = useCallback((s: BusState) => setState(s), [])
+  const state = useBus(route)
   const remove = useMutation({ mutationFn: (learnerId: string) => api.put(`/transport/routes/${route.id}/riders`, { learnerId, stop: null }), onSuccess: () => { toast('Rider removed'); void qc.invalidateQueries({ queryKey: ['bus-routes'] }) } })
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader>
-          <div><CardTitle>{route.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{state?.status === 'ARRIVED' ? 'Arrived at campus' : `Next stop: ${route.stops[state?.nextStop ?? 1]?.name}`} · <span className="text-xs">live (simulated GPS)</span></p></div>
+          <div><CardTitle>{route.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{state.status === 'ARRIVED' ? 'Arrived at campus' : `Next stop: ${route.stops[state.nextStop]?.name}`} · <span className="text-xs">live (simulated GPS)</span></p></div>
           <a href={`tel:${route.driverPhone.replace(/\s/g, '')}`} className="flex items-center gap-1 text-sm text-brand"><Phone className="size-4" />{route.driver}</a>
         </CardHeader>
-        <CardContent><BusMap route={route} onState={onState} /></CardContent>
+        <CardContent className="grid gap-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"><BusMap route={route} /><StopTimeline route={route} s={state} /></CardContent>
       </Card>
       <Card>
         <CardHeader>
@@ -116,36 +106,13 @@ function MyBus({ routes }: { routes: RouteRow[] }) {
   if (!routes.length) return <><PageHeader title="School bus" /><Card><EmptyState icon={<Bus />} title="Not using school transport" description="Contact the transport office to subscribe to a route." /></Card></>
   return (
     <>
-      <PageHeader title="School bus" description="Live bus location and arrival time at your stop" />
-      <div className="space-y-4">{routes.flatMap((r) => r.riderList.map((rider) => <RiderCard key={rider.learnerId} route={r} rider={rider} />))}</div>
+      <PageHeader title="School bus" description="Where the bus is right now, when it reaches your stop, and a call button for the driver" />
+      <div className="space-y-4">{routes.map((r) => <BusTracker key={r.id} route={r} riders={r.riderList.map((x) => ({ name: x.name, stop: x.stop }))} />)}</div>
     </>
   )
 }
 
+/** Kept for the phone app view: one learner on one route. */
 export function RiderCard({ route, rider }: { route: RouteRow; rider: RouteRow['riderList'][number] }) {
-  const [state, setState] = useState<BusState | null>(null)
-  const onState = useCallback((s: BusState) => setState(s), [])
-  const passed = state ? state.nextStop > rider.stop || state.status === 'ARRIVED' : false
-  const eta = state ? etaMinutes(route, rider.stop, state) : null
-  const toSchool = state ? etaMinutes(route, route.stops.length - 1, state) : null
-  return (
-    <Card>
-      <CardHeader>
-        <div><CardTitle className="flex items-center gap-2"><UserRound className="size-4" />{rider.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{route.name} · {route.vehicleNo}</p></div>
-        <a href={`tel:${route.driverPhone.replace(/\s/g, '')}`}><Button size="sm" variant="outline"><Phone />Call driver</Button></a>
-      </CardHeader>
-      <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <BusMap route={route} highlightStop={rider.stop} onState={onState} />
-        <div className="space-y-3">
-          <div className="rounded-xl bg-warning/12 p-4">
-            <p className="flex items-center gap-1.5 text-sm"><MapPin className="size-4" />Pick-up: <b>{route.stops[rider.stop].name}</b> ({route.stops[rider.stop].time})</p>
-            <p className="mt-2 text-3xl font-bold tabular-nums">{passed ? 'Picked up' : eta === 0 ? 'Arriving' : `${eta} min`}</p>
-            {!passed && <p className="text-xs text-muted-foreground">until the bus reaches your stop</p>}
-          </div>
-          <p className="flex items-center gap-1.5 text-sm"><Clock className="size-4" />{state?.status === 'ARRIVED' ? 'Reached school' : `${toSchool} min to school`}</p>
-          <Badge variant="muted">Live (simulated) — production uses the bus’s GPS tracker</Badge>
-        </div>
-      </CardContent>
-    </Card>
-  )
+  return <BusTracker route={route} riders={[{ name: rider.name, stop: rider.stop }]} />
 }

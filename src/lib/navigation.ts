@@ -61,7 +61,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
         h('Research', 'hubResearch', 'FlaskConical', [i('/research', 'Research & PhD', 'nav.research', 'FlaskConical'), i('/research/hub', 'Grants & labs', 'nav.researchHub', 'Coins')], { show: phd }),
       ] },
       { id: 'operations', items: [
-        h('Finance', 'hubFinance', 'Wallet', [i('/fees', 'Fees & invoices', 'nav.fees', 'Wallet'), i('/fees/counter', 'Fee counter', 'nav.feeCounter', 'HandCoins'), i('/fees/daybook', 'Day book', 'nav.dayBook', 'BookOpenCheck'), i('/fees/defaulters', 'Defaulters', 'nav.defaulters', 'BellRing'), i('/accounts', 'Accounts & bank', 'nav.accounts', 'Landmark'), i('/fees/insights', 'Fee insights & scholarships', 'nav.feeInsights', 'TrendingDown'), i('/store', 'Store & purchasing', 'nav.store', 'Boxes'), i('/assets', 'Asset register', 'nav.assets', 'Tags'), i('/shop', 'School shop', 'nav.shop', 'ShoppingBag', { show: school }), i('/fees/accounting', 'Accounting export', 'nav.accounting', 'FileSpreadsheet')]),
+        h('Finance', 'hubFinance', 'Wallet', [i('/fees', 'Fees & invoices', 'nav.fees', 'Wallet'), i('/fees/counter', 'Fee counter', 'nav.feeCounter', 'HandCoins'), i('/fees/daybook', 'Day book', 'nav.dayBook', 'BookOpenCheck'), i('/fees/defaulters', 'Defaulters', 'nav.defaulters', 'BellRing'), i('/expenses', 'Expenses & budgets', 'nav.expenses', 'Receipt'), i('/accounts', 'Accounts & bank', 'nav.accounts', 'Landmark'), i('/fees/insights', 'Fee insights & scholarships', 'nav.feeInsights', 'TrendingDown'), i('/store', 'Store & purchasing', 'nav.store', 'Boxes'), i('/assets', 'Asset register', 'nav.assets', 'Tags'), i('/shop', 'School shop', 'nav.shop', 'ShoppingBag', { show: school }), i('/fees/accounting', 'Accounting export', 'nav.accounting', 'FileSpreadsheet')]),
         h('HR & payroll', 'hubHr', 'Banknote', [i('/hr', 'Payroll & leave', 'nav.hr', 'Banknote'), i('/hr/attendance', 'Staff attendance', 'nav.staffAttendance', 'UserCheck'), i('/hr/recruitment', 'Recruitment', 'nav.recruitment', 'Briefcase'), i('/hr/appraisals', 'Appraisals', 'nav.appraisals', 'Star')]),
         h('Campus services', 'hubCampus', 'Bus', [i('/transport', 'Transport', 'nav.transport', 'Bus'), i('/meals', 'School meals', 'nav.meals', 'Utensils', { show: school }), i('/daycare', 'Day-care', 'nav.daycare', 'Baby', { show: school }), i('/hostel', 'Hostel', 'nav.hostel', 'BedDouble'), i('/library', 'Library', 'nav.library', 'Library'), i('/rfid', 'RFID & gates', 'nav.rfid', 'Nfc')]),
         i('/placements', 'Placements', 'nav.placements', 'Briefcase', { show: he }),
@@ -82,6 +82,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: 'Calendar event', to: '/calendar', icon: 'CalendarRange' },
       { label: 'Purchase order', to: '/store', icon: 'Boxes' },
       { label: 'Permission slip', to: '/permissions', icon: 'FileSignature' },
+      { label: 'Record expense', to: '/expenses?new=1', icon: 'Receipt' },
       { label: 'Journal entry', to: '/accounts', icon: 'Landmark' },
     ],
     admin: [
