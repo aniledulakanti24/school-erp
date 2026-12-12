@@ -10,7 +10,7 @@ import { Avatar } from './ui'
 import { Illustration, type IllustrationKind } from './Illustration'
 
 /** Soft welcome banner with one of our illustrations, as the top of every home page. */
-export function WelcomeBanner({ title, message, kind, children }: { title: string; message: ReactNode; kind: IllustrationKind; children?: ReactNode }) {
+export function WelcomeBanner({ title, message, kind, children }: { title: ReactNode; message: ReactNode; kind: IllustrationKind; children?: ReactNode }) {
   return (
     <section className="mb-5 flex items-center gap-4 overflow-hidden rounded-3xl bg-coral-soft px-6 py-5 sm:px-8">
       <div className="min-w-0 flex-1">

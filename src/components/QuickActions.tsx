@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, Bus, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, FileBadge, Fingerprint, GraduationCap, MessageSquare, NotebookPen, ScrollText, Ticket, Trophy, Wallet } from 'lucide-react'
+import { BookOpen, Bus, HandCoins, Receipt, Users, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, FileBadge, Fingerprint, GraduationCap, MessageSquare, NotebookPen, ScrollText, Ticket, Trophy, Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
 import { busStatus, useBus } from '@/lib/busLive'
 import { cn } from '@/lib/utils'
@@ -105,5 +105,13 @@ export function TeacherShortcuts() {
     { to: '/exams', label: 'Enter marks', icon: <GraduationCap />, tone: 'violet' }, { to: '/timetable', label: 'Timetable', icon: <CalendarDays />, tone: 'blue' },
     { to: '/lesson-plans', label: 'Lesson plans', icon: <ScrollText />, tone: 'teal' }, { to: '/communication', label: 'Messages', icon: <MessageSquare />, tone: 'sky' },
     { to: '/hr/attendance', label: 'My attendance', icon: <Fingerprint />, tone: 'rose' }, { to: '/transport', label: 'Bus tracking', icon: <Bus />, tone: 'orange' },
+  ]} />
+}
+export function AdminShortcuts() {
+  return <QuickActions items={[
+    { to: '/fees/counter', label: 'Collect fees', icon: <HandCoins />, tone: 'green' }, { to: '/attendance', label: 'Attendance', icon: <ClipboardCheck />, tone: 'blue' },
+    { to: '/learners', label: 'Students', icon: <Users />, tone: 'violet' }, { to: '/exams', label: 'Exams', icon: <GraduationCap />, tone: 'rose' },
+    { to: '/transport', label: 'Buses', icon: <Bus />, tone: 'amber' }, { to: '/certificates', label: 'TC & certificates', icon: <FileBadge />, tone: 'teal' },
+    { to: '/expenses', label: 'Expenses', icon: <Receipt />, tone: 'orange' }, { to: '/communication', label: 'Messages', icon: <MessageSquare />, tone: 'sky' },
   ]} />
 }

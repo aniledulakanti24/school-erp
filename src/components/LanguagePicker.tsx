@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Globe, Search } from 'lucide-react'
-import { allLanguages } from '@/i18n/languages'
+import { allLanguages, languageName, TRANSLATED } from '@/i18n/languages'
 import { setLanguage } from '@/i18n'
 import { Badge, Button, Dialog, Input } from './ui'
 import { cn } from '@/lib/utils'
 import { MACHINE_KEY, machineAvailable } from './PageTranslator'
 
-export function LanguagePicker({ compact }: { compact?: boolean }) {
+export function LanguagePicker({ compact, startOpen, onDone }: { compact?: boolean; startOpen?: boolean; onDone?: () => void }) {
   const { t, i18n } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [open, setOpenRaw] = useState(!!startOpen)
+  const setOpen = (v: boolean) => { setOpenRaw(v); if (!v) onDone?.() }
   const [q, setQ] = useState('')
   const langs = useMemo(() => allLanguages(), [])
   const filtered = langs.filter((l) => !q || `${l.native} ${l.english} ${l.code}`.toLowerCase().includes(q.toLowerCase()))
@@ -17,10 +18,10 @@ export function LanguagePicker({ compact }: { compact?: boolean }) {
 
   return (
     <>
-      <Button variant="ghost" size={compact ? 'icon' : 'sm'} onClick={() => setOpen(true)} aria-label={t('common.language')}>
+      {!startOpen && <Button variant="ghost" size={compact ? 'icon' : 'sm'} onClick={() => setOpen(true)} aria-label={t('common.language')}>
         <Globe />
         {!compact && <span className="max-w-28 truncate">{current?.native ?? i18n.language}</span>}
-      </Button>
+      </Button>}
       <Dialog open={open} onClose={() => setOpen(false)} title={t('common.language')} description={`${langs.length} languages · bundled UI translations marked “Full”; others use English until a translation pack is installed.`} wide>
         {!i18n.language.startsWith('en') && (
           <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm">
@@ -55,6 +56,35 @@ export function LanguagePicker({ compact }: { compact?: boolean }) {
           ))}
         </div>
       </Dialog>
+    </>
+  )
+}
+
+const ASKED = 'unifiedtree-erp-lang-asked'
+/** Phone top-bar language button: big, simple choices in each language's own script. Asks once on first use. */
+export function PhoneLanguageButton() {
+  const { i18n } = useTranslation()
+  const [sheet, setSheet] = useState(() => { try { return !localStorage.getItem('unifiedtree-erp-lang') && !localStorage.getItem(ASKED) } catch { return false } })
+  const [all, setAll] = useState(false)
+  const close = () => { setSheet(false); try { localStorage.setItem(ASKED, '1') } catch { /* private mode */ } }
+  const cur = i18n.language.split('-')[0]
+  return (
+    <>
+      <button onClick={() => setSheet(true)} aria-label="Language" className="grid size-9 cursor-pointer place-items-center rounded-full border border-border text-muted-foreground hover:bg-muted sm:hidden">
+        <Globe className="size-[18px]" />
+      </button>
+      <Dialog open={sheet} onClose={close} title="Choose your language" description="You can change this any time from the globe button.">
+        <div className="grid grid-cols-2 gap-2">
+          {TRANSLATED.map((code) => (
+            <button key={code} onClick={() => { setLanguage(code); close() }} className={cn('flex cursor-pointer flex-col items-start rounded-2xl border p-3 text-start transition', cur === code ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-border hover:bg-muted')}>
+              <span className="text-[17px] font-semibold" dir={code === 'ar' ? 'rtl' : 'ltr'}>{languageName(code)}</span>
+              <span className="text-xs text-muted-foreground">{languageName(code, 'en')}</span>
+            </button>
+          ))}
+        </div>
+        <Button variant="ghost" className="mt-3 w-full" onClick={() => { close(); setAll(true) }}><Search />More languages</Button>
+      </Dialog>
+      {all && <LanguagePicker startOpen onDone={() => setAll(false)} />}
     </>
   )
 }

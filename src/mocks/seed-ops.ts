@@ -142,3 +142,48 @@ export function seedOps(db: Db, now: Date) {
   }
 }
 type HpcRecordSelf = Partial<Record<HpcDomain, 1 | 2 | 3>>
+
+// Extra buses a school adds when its routes fill up (used by fitBuses).
+const SPARE: Record<string, { name: string; vehicleNo: string; driver: string; phone: string; stops: [string, string][] }> = {
+  gps: { name: 'Route 4 — Koramangala / Sarjapur Rd', vehicleNo: 'KA-01-MN-2468', driver: 'Venkatesh R', phone: '+91 98 4512 7734', stops: [['Sarjapur Rd Signal', '07:00'], ['Bellandur', '07:12'], ['Koramangala 5th Block', '07:26'], ['Ejipura', '07:36'], ['Old Airport Rd', '07:48'], ['Greenfield Public School', '08:05']] },
+  iit: { name: 'Route C — Baner / Aundh', vehicleNo: 'MH-12-LM-2244', driver: 'Ganesh Shinde', phone: '+91 98 4602 1180', stops: [['Baner', '07:40'], ['Aundh', '07:55'], ['Pashan', '08:08'], ['Bavdhan', '08:22'], ['Indus Institute of Technology', '08:40']] },
+  mru: { name: 'Line 3 — JLT / Al Barsha', vehicleNo: 'DXB-M-61420', driver: 'Imran Qureshi', phone: '+971 50 4108 226', stops: [['JLT Metro', '07:30'], ['Dubai Marina Mall', '07:42'], ['Al Barsha', '07:56'], ['Al Quoz', '08:08'], ['Meridian Research University', '08:20']] },
+}
+
+/**
+ * Keep every bus within its seats: riders above capacity move to a route with free seats,
+ * and a spare bus is added when the school's routes are more than 90% full. Learners who
+ * sign in to the demo (and their siblings) keep their bus. Returns true when anything changed.
+ */
+export function fitBuses(db: Db): boolean {
+  let changed = false
+  const pinned = new Set<string>()
+  db.users.forEach((u) => { if (u.role === 'STUDENT' && u.personId) pinned.add(u.personId); if (u.role === 'GUARDIAN') (u.learnerIds ?? []).forEach((id) => pinned.add(id)) })
+  for (const tid of [...new Set(db.busRoutes.map((r) => r.tenantId))]) {
+    const routes = () => db.busRoutes.filter((r) => r.tenantId === tid)
+    const count = (r: { riders: Record<string, number> }) => Object.keys(r.riders).length
+    const riders = routes().reduce((a, r) => a + count(r), 0)
+    const seats = routes().reduce((a, r) => a + r.capacity, 0)
+    const spare = SPARE[tid]
+    if (riders > seats * 0.9 && spare && !db.busRoutes.some((r) => r.vehicleNo === spare.vehicleNo)) {
+      db.busRoutes.push({ id: `bus-${tid}-spare`, tenantId: tid, name: spare.name, vehicleNo: spare.vehicleNo, driver: spare.driver, driverPhone: spare.phone, capacity: routes()[0]?.capacity ?? 50, stops: stopsOf(spare.stops), riders: {} })
+      changed = true
+    }
+    // bring every route down to about 85% so the fleet has room for new admissions
+    for (const r of routes()) {
+      const target = Math.floor(r.capacity * 0.85)
+      const movable = Object.keys(r.riders).filter((id) => !pinned.has(id))
+      while (count(r) > target && movable.length) {
+        const to = routes().filter((x) => x.id !== r.id && count(x) < Math.floor(x.capacity * 0.85)).sort((a, b) => count(a) - count(b))[0]
+        if (!to) break
+        const id = movable.pop()!
+        delete r.riders[id]
+        to.riders[id] = Math.floor(((id.length * 7) % 97) / 97 * (to.stops.length - 1))
+        changed = true
+      }
+      // still above capacity with nowhere to go: the bus cannot carry them
+      while (count(r) > r.capacity && movable.length) { delete r.riders[movable.pop()!]; changed = true }
+    }
+  }
+  return changed
+}

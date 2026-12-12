@@ -195,3 +195,22 @@ h1, h2, h3 { letter-spacing: -0.011em; }
   /* printing is a desktop task: keep phone toolbars short */
   main button:has(> .lucide-printer) { display: none; }
 }
+
+/* Phone type scale: five clear steps instead of a dozen tiny sizes.
+   12px small labels · 14px secondary · 15px reading text · 17px card titles · 20px page titles (big figures 24px). */
+@media (max-width: 639px) {
+  body { font-size: 15px; line-height: 1.5; }
+  :where(body) :not(svg, svg *):is(.text-xs, [class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[10.5px]"], [class*="text-[11px]"], [class*="text-[11.5px]"]) { font-size: 12px; }
+  :where(body) :not(svg, svg *):is(.text-sm, [class*="text-[12px]"], [class*="text-[12.5px]"], [class*="text-[13px]"], [class*="text-[13.5px]"], [class*="text-[14px]"]) { font-size: 14px; }
+  :where(body) :is(.text-base, [class*="text-[15px]"], [class*="text-[16px]"]) { font-size: 15px; }
+  :where(body) :is(.text-lg, [class*="text-[17px]"], [class*="text-[19px]"]) { font-size: 17px; }
+  :where(body) :is(.text-xl, .text-2xl, [class*="text-[21px]"], [class*="text-[22px]"]) { font-size: 20px; }
+  :where(body) :is(.text-3xl, .text-4xl, [class*="text-[26px]"]) { font-size: 24px; }
+  h1 { font-size: 20px !important; line-height: 1.25; }
+  /* card and section titles */
+  main h2, main h3 { font-size: 17px; }
+  /* small counters on icons stay small */
+  :where(body) .absolute.rounded-full:is([class*="text-[9px]"], [class*="text-[10px]"]) { font-size: 10px; }
+  /* labels in the bottom bar stay compact so five fit side by side */
+  nav[aria-label="Quick navigation"] :is(button, a, span) { font-size: 11.5px !important; }
+}

@@ -35,8 +35,8 @@ export function StudentHome({ d }: { d: LearnerSummary }) {
   return (
     <>
       <HomeLayout aside={<HomeAside name={`${d.learner.firstName} ${d.learner.lastName}`} role={`${d.learner.sectionName} · student`} photo={d.learner.photo} progressTitle="My 360° growth" progress={areas.length ? areas : lp.progress} />}>
-      <PageHeader title="Dashboard" description={`${d.learner.programName} · ${d.learner.sectionName}`} />
-      <WelcomeBanner kind="student" title={`Welcome back, ${d.learner.firstName}!`} message={lp.assessed ? <>You’re strong in <b>{lp.strong} of {lp.assessed}</b> topics so far.{lp.focus ? <> Keep it up and practise <b>{lp.focus}</b> next.</> : ' Keep it up!'}</> : <>Your attendance is <b>{d.attendance.pct ?? '—'}%</b> this term. Keep it up!</>} />
+      <div className="hidden sm:block"><PageHeader title="Dashboard" description={`${d.learner.programName} · ${d.learner.sectionName}`} /></div>
+      <WelcomeBanner kind="student" title={<><span>Welcome back</span>, {d.learner.firstName}!</>} message={lp.assessed ? <>You’re strong in <b>{lp.strong} of {lp.assessed}</b> topics so far.{lp.focus ? <> Keep it up and practise <b>{lp.focus}</b> next.</> : ' Keep it up!'}</> : <>Your attendance is <b>{d.attendance.pct ?? '—'}%</b> this term. Keep it up!</>} />
       <HomeBusCard learnerId={d.learner.id} />
       <StudentShortcuts />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={defaults} insert={{ after: 'glance', node: <StudentSnapshot learnerId={d.learner.id} /> }}

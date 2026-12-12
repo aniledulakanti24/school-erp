@@ -22,7 +22,7 @@ import { NotificationCenter } from './NotificationCenter'
 import type { Perms } from '@/lib/permissions'
 import { PHRASES } from '@/i18n/phrases'
 import { pageHelp, RELEASE, RoleTour, startTour, WhatsNewDialog } from './Guide'
-import { LanguagePicker } from './LanguagePicker'
+import { LanguagePicker, PhoneLanguageButton } from './LanguagePicker'
 import { InstallButton } from './InstallButton'
 import { OfflineStatus } from './OfflineStatus'
 import { PunchButton } from './PunchButton'
@@ -271,6 +271,7 @@ function TopBar({ ws, onToggle, onSearch, onAccount }: { ws: Ws; onToggle: () =>
               </div>
             )}
           </div>
+          <PhoneLanguageButton />
           <PunchButton />
           {tenant && <Button variant="ghost" onClick={openAssistant} className="hidden rounded-full text-brand hover:bg-brand-soft lg:inline-flex"><Sparkles />{t('shell.ask', 'Ask')}</Button>}
           {divider}

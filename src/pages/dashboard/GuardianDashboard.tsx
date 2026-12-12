@@ -54,9 +54,9 @@ export default function GuardianDashboardView({ d }: { d: GuardianDashboard }) {
   return (
     <>
       <HomeLayout aside={<HomeAside name={`${kid.learner.firstName} ${kid.learner.lastName}`} role={`${kid.learner.sectionName} · ${kid.learner.programName}`} photo={kid.learner.photo} progressTitle={`${kid.learner.firstName}’s subjects`} progress={lp.progress} switcher={<ProfileSwitcher kids={sk} value={kid.learner.id} onChange={setKid} />} />}>
-      <PageHeader title="Dashboard" description={f.date(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} actions={<ChildSwitcher mode="small" className="hidden md:block xl:hidden" kids={sk} value={kid.learner.id} onChange={setKid} />} />
+      <div className="hidden sm:block"><PageHeader title="Dashboard" description={f.date(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} actions={<ChildSwitcher mode="small" className="hidden md:block xl:hidden" kids={sk} value={kid.learner.id} onChange={setKid} />} /></div>
       <ChildSwitcher mode="swipe" className="mb-5 md:hidden" kids={sk} value={kid.learner.id} onChange={setKid} />
-      <WelcomeBanner kind="parent" title={`${greet}, ${firstName(user.name)}!`} message={<>{kid.learner.firstName} has attended <b>{kid.attendance.pct ?? '—'}%</b> of school days this term.{lp.focus ? <> This week, help with <b>{lp.focus}</b>.</> : ''}</>} />
+      <WelcomeBanner kind="parent" title={<><span>{greet}</span>, {firstName(user.name)}!</>} message={<>{kid.learner.firstName} has attended <b>{kid.attendance.pct ?? '—'}%</b> of school days this term.{lp.focus ? <> This week, help with <b>{lp.focus}</b>.</> : ''}</>} />
       <HomeBusCard learnerId={kid.learner.id} />
       <ParentShortcuts />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={DEFAULTS}
@@ -256,13 +256,14 @@ function Reminders({ kids }: { kids: LearnerSummary[] }) {
   if (!r) return null
   const snooze = (ms: number) => { const next = { ...snoozed, [r.id]: Date.now() + ms }; setSnoozed(next); try { localStorage.setItem(SNOOZE_KEY, JSON.stringify(next)) } catch { /* private mode */ } }
   return (
-    <div role="status" className={cn('fixed bottom-24 start-4 z-40 w-[min(22rem,calc(100vw-2rem))] lg:bottom-4 rounded-xl border bg-card p-3 shadow-pop print:hidden lg:start-72', r.tone === 'danger' ? 'border-danger/30' : 'border-warning/40')}>
-      <div className="flex items-start gap-3">
+    <div role="status" className={cn('fixed bottom-[5.25rem] start-3 end-3 z-40 rounded-2xl border bg-card p-2 shadow-pop sm:end-auto sm:w-[22rem] sm:p-3 lg:bottom-4 sm:start-4 print:hidden lg:start-72', r.tone === 'danger' ? 'border-danger/30' : 'border-warning/40')}>
+      <div className="flex items-center gap-2.5 sm:items-start sm:gap-3">
         <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', r.tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-warning/12 text-warning')}><Bell className="size-4" /></span>
-        <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold">{r.title}</p><p className={cn('text-xs', r.tone === 'danger' ? 'text-danger' : 'text-muted-foreground')}>{r.when}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold sm:whitespace-normal">{r.title}</p><p className={cn('hidden text-xs sm:block', r.tone === 'danger' ? 'text-danger' : 'text-muted-foreground')}>{r.when}</p></div>
+        <Button size="sm" className="sm:hidden" onClick={() => { snooze(3600_000); nav(r.action.to) }}>{r.action.label}</Button>
         <button aria-label="Dismiss" onClick={() => snooze(24 * 3600_000)} className="rounded p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-2 hidden flex-wrap gap-1.5 sm:flex">
         <Button size="sm" onClick={() => { snooze(3600_000); nav(r.action.to) }}>{r.action.label}</Button>
         <Button size="sm" variant="outline" onClick={() => snooze(3600_000)}>Snooze 1h</Button>
         <Button size="sm" variant="outline" onClick={() => snooze(24 * 3600_000)}>Tomorrow</Button>

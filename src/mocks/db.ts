@@ -1,6 +1,7 @@
 // Demo database for the mock backend.
 // Persisted in IndexedDB (no 5 MB cap, so photos fit); falls back to localStorage, then to memory.
 import { createSeed, DB_VERSION, type Db } from './seed'
+import { fitBuses } from './seed-ops'
 
 const LEGACY_KEY = 'unifiedtree-erp-db'
 const IDB_NAME = 'unifiedtree-erp'
@@ -45,6 +46,7 @@ export async function initDb() {
       const stored = await idbGet()
       if (stored?.version === DB_VERSION) {
         cache = stored
+        if (fitBuses(cache)) writeNow()
         return
       }
     } catch {
@@ -55,18 +57,20 @@ export async function initDb() {
     const raw = localStorage.getItem(LEGACY_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Db
-      if (parsed.version === DB_VERSION) cache = parsed
+      if (parsed.version === DB_VERSION) { cache = parsed; fitBuses(cache) }
     }
   } catch {
     /* ignore */
   }
   if (!cache) cache = createSeed()
+  fitBuses(cache) // repair bus routes stored over capacity by older demo data
   writeNow()
 }
 
 export function getDb(): Db {
   if (!cache) {
     cache = createSeed()
+    fitBuses(cache)
     persist()
   }
   return cache

@@ -38,8 +38,8 @@ export default function FacultyDashboardView({ d }: { d: FacultyDashboard }) {
         { label: 'Marks entered', sub: 'my open tests', pct: marks },
         { label: 'Teaching load', sub: `${d.weeklyLoad} of 36 periods`, pct: (d.weeklyLoad / 36) * 100, tag: String(d.weeklyLoad) },
       ]} />}>
-      <PageHeader title="Dashboard" description={user.title} />
-      <WelcomeBanner kind="teacher" title={`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, ${firstName(user.name)}!`} message={<>You have <b>{d.classes.length} classes</b> today{d.classTeacherOf.some((c) => !c.markedToday) ? <> and your class register is waiting</> : ''}. {d.lowAttendance.length ? <><b>{d.lowAttendance.length}</b> learners need attention for attendance.</> : 'Everyone in your classes is on track.'}</>} />
+      <div className="hidden sm:block"><PageHeader title="Dashboard" description={user.title} /></div>
+      <WelcomeBanner kind="teacher" title={<><span>{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}</span>, {firstName(user.name)}!</>} message={<>You have <b>{d.classes.length} classes</b> today{d.classTeacherOf.some((c) => !c.markedToday) ? <> and your class register is waiting</> : ''}. {d.lowAttendance.length ? <><b>{d.lowAttendance.length}</b> learners need attention for attendance.</> : 'Everyone in your classes is on track.'}</>} />
       <TeacherShortcuts />
       <HomeBusCard fleet />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={DEFAULTS}

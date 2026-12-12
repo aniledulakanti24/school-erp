@@ -26,8 +26,8 @@ export function BusMap({ route, highlightStop, onState }: { route: BusRoute; hig
         return (
           <g key={s.name}>
             <circle cx={s.x} cy={s.y} r={last ? 2.2 : hl ? 1.9 : 1.2} fill={last ? 'var(--brand)' : hl ? 'var(--warning)' : 'var(--card)'} stroke="var(--brand)" strokeWidth="0.5" />
-            <text x={s.x} y={s.y + (i % 2 ? 4.6 : -3)} textAnchor="middle" fontSize="2.3" fill="var(--foreground)" fontWeight={hl || last ? 700 : 400}>{s.name}</text>
-            <text x={s.x} y={s.y + (i % 2 ? 7.2 : -5.6)} textAnchor="middle" fontSize="1.9" fill="var(--muted-foreground)">{s.time}</text>
+            <text x={i === 0 ? s.x - 2 : last ? s.x + 2 : s.x} y={s.y + (i % 2 ? 5 : -3.4)} textAnchor={i === 0 ? "start" : last ? "end" : "middle"} fontSize="2.9" fill="var(--foreground)" fontWeight={hl || last ? 700 : 400}>{s.name}</text>
+            <text x={i === 0 ? s.x - 2 : last ? s.x + 2 : s.x} y={s.y + (i % 2 ? 8 : -6.4)} textAnchor={i === 0 ? "start" : last ? "end" : "middle"} fontSize="2.4" fill="var(--muted-foreground)">{s.time}</text>
           </g>
         )
       })}

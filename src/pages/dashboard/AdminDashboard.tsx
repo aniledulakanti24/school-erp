@@ -20,6 +20,7 @@ import { useExtras } from './Extras'
 import { TodayAtSchool } from './TodayAtSchool'
 import { AttentionWidget, AuditWidget, Block, BriefKpi, InboxWidget, NoticesWidget, PeriodPicker, SetupWidget, TodoWidget, UpcomingWidget, useMarksProgress } from './widgets'
 import { HomeAside, HomeLayout, WelcomeBanner } from '@/components/HomeLayout'
+import { AdminShortcuts } from '@/components/QuickActions'
 
 const SECTIONS = [{ id: 'glance', label: 'At a glance' }, { id: 'today', label: 'Today' }, { id: 'learning', label: 'Teaching and learning' }, { id: 'trends', label: 'Trends' }, { id: 'activity', label: 'Activity and communication' }]
 const DEFAULTS = ['k-att', 'k-fees', 'k-apps', 'k-due', 'todo', 'attention', 'today', 'learners', 'staff', 'programmes', 'avgAtt', 'trend', 'marked', 'atRisk', 'byLevel', 'upcoming', 'audit']
@@ -41,8 +42,9 @@ export default function AdminDashboardView({ d }: { d: AdminDashboard }) {
         { label: 'Attendance this year', sub: `${d.counts.learners} learners`, pct: d.avgAttendance },
         { label: 'Marks entered', sub: 'open tests', pct: marks },
       ]} />}>
-      <PageHeader title="Dashboard" description={`${tenant?.name} · ${f.date(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}`} />
-      <WelcomeBanner kind="office" title={`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, ${firstName(user.name)}!`} message={<>{d.markedToday < d.sectionsTotal ? <><b>{d.sectionsTotal - d.markedToday}</b> class registers are still open today. </> : <>All registers are marked today. </>}Attendance this year is <b>{d.avgAttendance ?? '—'}%</b> across {d.counts.learners} learners.</>} />
+      <div className="hidden sm:block"><PageHeader title="Dashboard" description={`${tenant?.name} · ${f.date(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}`} /></div>
+      <WelcomeBanner kind="office" title={<><span>{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}</span>, {firstName(user.name)}!</>} message={<>{d.markedToday < d.sectionsTotal ? <><b>{d.sectionsTotal - d.markedToday}</b> class registers are still open today. </> : <>All registers are marked today. </>}Attendance this year is <b>{d.avgAttendance ?? '—'}%</b> across {d.counts.learners} learners.</>} />
+      <AdminShortcuts />
       <WidgetBoard storageKey={`unifiedtree-erp-board-${user.id}`} sections={SECTIONS} widgets={widgets} defaults={DEFAULTS}
         toolbar={<>
           <PeriodPicker days={days} onChange={setDays} />

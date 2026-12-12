@@ -157,13 +157,13 @@ export const HeaderStyle = createContext<{ hero: boolean; icon?: ReactNode }>({ 
 export function PageHeader({ title, description, actions, crumbs }: { title: string; description?: ReactNode; actions?: ReactNode; crumbs?: { label: string; to?: string }[] }) {
   const style = useContext(HeaderStyle)
   if (style.hero) return (
-    <div className="relative mb-6 overflow-hidden rounded-3xl bg-brand-soft px-5 py-5 sm:px-7 sm:py-6">
+    <div className="relative mb-4 overflow-hidden rounded-3xl bg-brand-soft px-4 py-3.5 sm:mb-6 sm:px-7 sm:py-6">
       {style.icon && <span aria-hidden className="pointer-events-none absolute -bottom-10 end-1/3 text-brand opacity-[0.07] [&_svg]:size-44">{style.icon}</span>}
-      <div className="relative flex flex-wrap items-center gap-4">
-        {style.icon && <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-brand shadow-card [&_svg]:size-6">{style.icon}</span>}
+      <div className="relative flex flex-wrap items-center gap-3 sm:gap-4">
+        {style.icon && <span aria-hidden className="flex size-10 shrink-0 sm:size-12 items-center justify-center rounded-2xl bg-card text-brand shadow-card [&_svg]:size-6">{style.icon}</span>}
         <div className="min-w-0 flex-1">
-          <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
-          {description && <p className="mt-1 max-w-3xl text-sm text-foreground/70">{description}</p>}
+          <h1 className="text-[19px] font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
+          {description && <p className="mt-1 hidden max-w-3xl text-sm sm:block text-foreground/70">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         <div data-child-slot className="hidden empty:hidden md:block" />
@@ -171,7 +171,7 @@ export function PageHeader({ title, description, actions, crumbs }: { title: str
     </div>
   )
   return (
-    <div className="mb-5 sm:mb-7">
+    <div className="mb-4 sm:mb-7">
       {crumbs && crumbs.length > 0 && (
         <nav aria-label="Breadcrumb" className="mb-2 hidden flex-wrap items-center gap-1.5 text-xs text-muted-foreground sm:flex">
           {crumbs.map((c, i) => <span key={i} className="flex items-center gap-1">{c.to ? <a href={c.to} onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', c.to); window.dispatchEvent(new PopStateEvent('popstate')) }} className="hover:text-foreground hover:underline">{c.label}</a> : <span aria-current="page">{c.label}</span>}{i < crumbs.length - 1 && <span aria-hidden className="text-border-strong">/</span>}</span>)}
@@ -180,7 +180,7 @@ export function PageHeader({ title, description, actions, crumbs }: { title: str
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
-          {description && <p className="mt-1 line-clamp-2 max-w-3xl text-[13px] text-muted-foreground sm:mt-1.5 sm:line-clamp-none sm:text-sm">{description}</p>}
+          {description && <p className="mt-1.5 hidden max-w-3xl text-sm text-muted-foreground sm:block">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         {/* Where a page's child switcher moves on wider screens (filled by ChildSwitcher through a portal). */}

@@ -1,6 +1,6 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, GripVertical, LayoutGrid, Plus, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, GripVertical, LayoutGrid, Plus, RotateCcw, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button, Card, Dialog, Input, SectionHeading } from './ui'
 
@@ -22,6 +22,10 @@ export function WidgetBoard({ storageKey, sections, widgets, defaults, toolbar, 
   const fresh = (): Saved => ({ boards: [{ id: 'overview', name: 'Overview', items: defaults.filter((id) => byId.has(id)).map((id) => ({ id, size: byId.get(id)!.size })) }], active: 'overview' })
   const [saved, setSaved] = useState<Saved>(() => { try { const s = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Saved | null; if (s?.boards?.length) return s } catch { /* private mode */ } return fresh() })
   const [editing, setEditing] = useState(false)
+  // phones get a calm, simple home: the first few figures, then one button for everything else
+  const phone = usePhone()
+  const [more, setMore] = useState(false)
+  const simple = phone && !more && !editing
   const [adding, setAdding] = useState(false)
   const [drag, setDrag] = useState<string | null>(null)
   const save = (next: Saved) => { setSaved(next); try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* private mode */ } }
@@ -37,9 +41,11 @@ export function WidgetBoard({ storageKey, sections, widgets, defaults, toolbar, 
   const groups = sections.map((s) => ({ ...s, items: items.filter((i) => byId.get(i.id)!.section === s.id) })).filter((g) => g.items.length)
   const sectionOrder = [...new Set(items.map((i) => byId.get(i.id)!.section))]
   groups.sort((a, b) => sectionOrder.indexOf(a.id) - sectionOrder.indexOf(b.id))
+  const shown = simple ? groups.slice(0, 1).map((g) => ({ ...g, items: g.items.slice(0, 4) })) : groups
+  const hidden = groups.reduce((a, g) => a + g.items.length, 0) - shown.reduce((a, g) => a + g.items.length, 0)
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-2 print:hidden">
+      <div className={cn('mb-5 flex-wrap items-center gap-2 print:hidden', simple ? 'hidden' : 'flex')}>
         <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-card p-1 shadow-sm" role="tablist" aria-label="Dashboards">
           {saved.boards.map((b) => (
             <span key={b.id} className={cn('inline-flex items-center rounded-lg text-[13px] font-medium transition-colors', b.id === board.id ? 'bg-brand-soft text-brand' : 'text-muted-foreground hover:bg-muted')}>
@@ -60,8 +66,8 @@ export function WidgetBoard({ storageKey, sections, widgets, defaults, toolbar, 
       </div>
       {editing && <p className="mb-4 rounded-lg bg-info/10 px-3 py-2 text-[13px] text-info">Drag a widget to move it, change its size, or remove it. Your layout is only for you, and it’s saved as you go.</p>}
       {!items.length && <Card className="flex flex-col items-center gap-3 px-6 py-12 text-center"><LayoutGrid className="size-8 text-muted-foreground" /><p className="font-medium">This dashboard is empty</p><Button onClick={() => { setEditing(true); setAdding(true) }}><Plus />Add widgets</Button></Card>}
-      {insert && !groups.some((g) => g.id === insert.after) && insert.node}
-      {groups.map((g) => (
+      {insert && !simple && !groups.some((g) => g.id === insert.after) && insert.node}
+      {shown.map((g) => (
         <Fragment key={g.id}>
         <section className="mb-6">
           <SectionHeading>{g.label}</SectionHeading>
@@ -87,9 +93,11 @@ export function WidgetBoard({ storageKey, sections, widgets, defaults, toolbar, 
             })}
           </div>
         </section>
-        {insert?.after === g.id && insert.node}
+        {!simple && insert?.after === g.id && insert.node}
         </Fragment>
       ))}
+      {simple && hidden > 0 && <Button variant="outline" className="mb-6 h-12 w-full rounded-2xl text-[15px]" onClick={() => setMore(true)}><ChevronDown />Show more details</Button>}
+      {phone && more && !editing && <Button variant="ghost" className="mb-6 w-full" onClick={() => { setMore(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ChevronUp />Show less</Button>}
       {adding && <AddWidgets sections={sections} widgets={widgets} active={new Set(items.map((i) => i.id))}
         onToggle={(id) => setItems(items.some((i) => i.id === id) ? items.filter((i) => i.id !== id) : [...items, { id, size: byId.get(id)!.size }])} onClose={() => setAdding(false)} />}
     </div>
@@ -150,4 +158,9 @@ export function ListRow({ icon, title, sub, right, to, tone = 'brand' }: { icon:
 /** Empty state inside a widget, CRM style: icon and one line. */
 export function WidgetEmpty({ icon, text }: { icon: ReactNode; text: string }) {
   return <div className="flex h-full min-h-28 flex-col items-center justify-center gap-2 text-center text-[13px] text-muted-foreground [&_svg]:size-6">{icon}{text}</div>
+}
+
+const phoneQuery = '(max-width: 639px)'
+function usePhone() {
+  return useSyncExternalStore((cb) => { const m = window.matchMedia(phoneQuery); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }, () => window.matchMedia(phoneQuery).matches, () => false)
 }
